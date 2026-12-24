@@ -2,6 +2,7 @@
 # saves what it gives. A file without a picture gives only its icon, which counts as none here. -Ordinary asks with the rights of
 # somebody who is no administrator: Windows leaves out what is installed for one person when an administrator's program asks.
 param([string]$Folder, [string]$Out, [switch]$Ordinary)
+$ErrorActionPreference = 'Stop'
 if ($Ordinary) {
   Add-Type -TypeDefinition @'
 using System; using System.ComponentModel; using System.Runtime.InteropServices;
@@ -18,7 +19,6 @@ public static class Rights {
   }
 }
 '@
-  [Rights]::Lower()
 }
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
@@ -48,6 +48,8 @@ public static class Shell {
 }
 '@
 New-Item $Out -ItemType Directory -Force | Out-Null
+# Only now: compiling the two above needs the rights this gives up.
+if ($Ordinary) { [Rights]::Lower() }
 Get-ChildItem $Folder -File | Where-Object Extension -notin '.mtl', '.png', '.bin', '.jpg' | ForEach-Object {
-  $t = [Diagnostics.Stopwatch]::StartNew(); $said = [Shell]::Save($_.FullName, (Join-Path (Resolve-Path $Out) "$($_.Name).png")); "$(if ($said -like 'none*') { 'FAIL' } else { 'PASS' })  picture of $($_.Name): $said in $($t.ElapsedMilliseconds) ms"
+  $t = [Diagnostics.Stopwatch]::StartNew(); $said = [Shell]::Save($_.FullName, (Join-Path (Resolve-Path $Out) "$($_.Name).png")); "$(if ($said -match 'drawn [1-9]') { 'PASS' } else { 'FAIL' })  picture of $($_.Name): $said in $($t.ElapsedMilliseconds) ms"
 }

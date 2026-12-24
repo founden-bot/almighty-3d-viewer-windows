@@ -4,15 +4,17 @@ name: installer
 on:
   workflow_dispatch:
     inputs:
+      from: { description: "Test the finished installer of this release instead of building one (its tag)", default: "" }
       os: { description: "Which machines", default: '["windows-2025", "windows-11-arm"]' }
 permissions:
   contents: write
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
-  TAG: installer-${{ github.run_number }}
+  TAG: ${{ inputs.from || format('installer-{0}', github.run_number) }}
 jobs:
   build:
+    if: ${{ !inputs.from }}
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -33,6 +35,7 @@ jobs:
         run: bash scripts/release.sh out/installer/Almighty-3D-Viewer-Setup.exe
   test:
     needs: build
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
     strategy: { fail-fast: false, matrix: { os: "${{ fromJSON(inputs.os) }}" } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
