@@ -1,25 +1,22 @@
-# open.ps1 <aumid> <file>: opens a file with the installed app the way Explorer does when the app is the file type's default
+# open.ps1 <aumid> <file>: opens a file with the installed app the way Explorer does when the app is the file type's default:
+# through the class Windows registered for this package and this extension.
 param([string]$Aumid, [string]$File)
+$family = $Aumid.Split('!')[0]; $package = Get-AppxPackage | Where-Object PackageFamilyName -eq $family; $extension = [IO.Path]::GetExtension($File).ToLower()
+$key = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages\$($package.PackageFullName)\App\Capabilities\FileAssociations"
+$class = (Get-ItemProperty $key -ErrorAction Stop).$extension
+if (-not $class) { "no class for $extension"; exit 1 }
 Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
-[ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IShellItem { }
-[ComImport, Guid("b63ea76d-1f85-456f-a19c-48159efa858b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IShellItemArray { }
-[ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IApplicationActivationManager {
-  int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int options, out uint pid);
-  int ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string id, IShellItemArray items, [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint pid);
-}
-[ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class ApplicationActivationManager { }
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
 public static class Open {
-  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string path, IntPtr ctx, ref Guid iid, out IShellItem item);
-  [DllImport("shell32.dll", PreserveSig = false)] static extern void SHCreateShellItemArrayFromShellItem(IShellItem item, ref Guid iid, out IShellItemArray items);
-  public static string File(string id, string path) {
-    uint pid; var manager = (IApplicationActivationManager)new ApplicationActivationManager();
-    if (path == "") { int a = manager.ActivateApplication(id, "", 0, out pid); return "0x" + a.ToString("x8") + " pid " + pid; }
-    var a1 = typeof(IShellItem).GUID; var a2 = typeof(IShellItemArray).GUID; IShellItem item; IShellItemArray items;
-    SHCreateItemFromParsingName(path, IntPtr.Zero, ref a1, out item); SHCreateShellItemArrayFromShellItem(item, ref a2, out items);
-    int r = manager.ActivateForFile(id, items, "open", out pid); return "0x" + r.ToString("x8") + " pid " + pid;
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Info {
+    public int size; public uint mask; public IntPtr window; public string verb, file, parameters, directory; public int show; public IntPtr instance, idList;
+    public string className; public IntPtr classKey; public uint hotKey; public IntPtr icon, process;
+  }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ShellExecuteExW(ref Info info);
+  public static string File(string file, string className) {
+    var info = new Info { mask = 0x401, file = file, className = className, show = 1 }; info.size = Marshal.SizeOf(typeof(Info));
+    return ShellExecuteExW(ref info) ? "handed over" : new Win32Exception(Marshal.GetLastWin32Error()).Message;
   }
 }
 '@
-[Open]::File($Aumid, $File)
+"$extension $class $([Open]::File($File, $class))"
