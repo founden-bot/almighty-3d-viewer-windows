@@ -49,6 +49,13 @@ enum Companions {
         return found
     }
 
+    /// The folder a model needs that this app may not look into yet (a sandboxed app, a file opened by itself), or nil.
+    static func asksFor(_ model: URL) -> URL? {
+        let folder = model.deletingLastPathComponent(), needs: [String: [String]] = ["obj": ["mtllib"], "gltf": [".bin", ".png", ".jpg", ".jpeg", ".webp", ".ktx2"], "dae": ["<init_from"], "mdl": ["idst"], "dff": [""], "ydr": [""], "yft": [""]]
+        guard let words = needs[ext(model)], (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) == nil else { return nil }
+        let text = namesIn(model); return words.contains { $0.isEmpty || text.range(of: Data($0.utf8)) != nil } ? folder : nil
+    }
+
     private static func list(_ folder: URL, folders: Bool) -> [URL] {
         let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey], options: .skipsHiddenFiles)) ?? []
         return Array(all.prefix(4000)).filter { ((try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false) == folders }

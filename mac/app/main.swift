@@ -7,7 +7,13 @@ import WebKit
 /// the two extensions beside this program (finder/).
 let site = (ProcessInfo.processInfo.environment["ALMIGHTY3D_SITE"] ?? "https://almighty.you").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 let testing = ProcessInfo.processInfo.environment["ALMIGHTY3D_TEST"]
-let appName = "Almighty 3D Viewer"
+#if STORE
+/// Built for the Mac App Store (build.sh store): Apple sells Unlimited (../../ios/Shop.swift), and the app sees only the files a
+/// person points at, so a model that keeps parts beside it asks for its folder.
+let appName = "Almighty 3D", calls = ProcessInfo.processInfo.environment["ALMIGHTY3D_CALLS"] ?? "AlmightyMacStore", home = "/open?app=mac-store"
+#else
+let appName = "Almighty 3D Viewer", calls = "AlmightyMac", home = "/open?app=mac"
+#endif
 
 final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
     private let files: [URL]
@@ -22,9 +28,9 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
     private var saving: [ObjectIdentifier: URL] = [:]
     private var lastFolder: URL?
     /// Started with no file and nothing opened in it yet: a file opened now takes this window's place.
-    var isEmpty: Bool { files.isEmpty && address.hasPrefix("/open") && (window?.title ?? appName) == appName }
+    var isEmpty: Bool { files.isEmpty && address.hasPrefix("/open") && [appName, "Almighty 3D Viewer"].contains(window?.title ?? appName) }
 
-    init(files: [URL], address: String = "/open?app=mac") {
+    init(files: [URL], address: String = home) {
         self.files = files; self.address = address; lastFolder = files.first?.deletingLastPathComponent()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 800), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init(window: window)
@@ -35,13 +41,13 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
         if let above = NSApp.orderedWindows.first(where: { $0.windowController is ViewerWindow }) { window.setFrameTopLeftPoint(window.cascadeTopLeft(from: NSPoint(x: above.frame.minX + 22, y: above.frame.maxY - 22))) }
 
         let setup = WKWebViewConfiguration()
-        setup.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 AlmightyMac/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")"
+        setup.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 \(calls)/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")"
         setup.userContentController.add(Weak(self), name: "almighty")
         setup.defaultWebpagePreferences.allowsContentJavaScript = true
         view = WKWebView(frame: window.contentLayoutRect, configuration: setup)
         view.navigationDelegate = self; view.uiDelegate = self; view.allowsMagnification = false; view.allowsBackForwardNavigationGestures = false
         if testing != nil { view.isInspectable = true }
-        titleWatch = view.observe(\.title) { [weak self] view, _ in if let title = view.title, !title.isEmpty, self?.pageUp == true { self?.window?.title = title.replacingOccurrences(of: " - \(appName)", with: "") } }
+        titleWatch = view.observe(\.title) { [weak self] view, _ in if let title = view.title, !title.isEmpty, self?.pageUp == true { self?.window?.title = title.replacingOccurrences(of: " - Almighty 3D Viewer", with: "") } }
         words.alignment = .center; words.font = .systemFont(ofSize: 14); words.textColor = .darkGray
         again.target = self; again.action = #selector(start); again.isHidden = true
         cover.orientation = .vertical; cover.spacing = 14; cover.translatesAutoresizingMaskIntoConstraints = false
@@ -60,7 +66,18 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
     // MARK: the page
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == URL(string: site)?.host, (message.body as? [String: Any])?["type"] as? String == "ready", !files.isEmpty else { return }
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == URL(string: site)?.host, let type = (message.body as? [String: Any])?["type"] as? String else { return }
+        #if STORE
+        switch type { case "ready": main.shop.tell(); case "buy": main.shop.buy(); case "restore": main.shop.restore(); default: break }
+        if type == "ready", files.count == 1, let folder = Companions.asksFor(files[0]) {
+            let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.directoryURL = folder; panel.prompt = "Allow"
+            panel.message = "\(files[0].lastPathComponent) keeps parts of itself in files beside it, such as its textures. Choose its folder to open them with it."
+            return panel.beginSheetModal(for: window!) { [weak self] _ in self?.give() }
+        }
+        #endif
+        if type == "ready", !files.isEmpty { give() }
+    }
+    private func give() {
         let files = self.files
         DispatchQueue.global(qos: .userInitiated).async {
             let all = files.map { Companion(url: $0, relative: $0.lastPathComponent) } + (files.count == 1 ? Companions.of(files[0]) : [])
@@ -74,6 +91,12 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
         guard let json = try? JSONSerialization.data(withJSONObject: ["paths": all.map(\.relative), "models": models]), let text = String(data: json, encoding: .utf8) else { return }
         handing = all.map(\.url)
         view.evaluateJavaScript("window.almightyOpen?.(\(text)); undefined") { [weak self] _, problem in if problem != nil { self?.handing = nil } }
+    }
+
+    /// The page calls these functions its own (components/viewer-app/store-app.ts).
+    func say(_ name: String, _ what: [String: Any]) {
+        guard let json = try? JSONSerialization.data(withJSONObject: what), let text = String(data: json, encoding: .utf8) else { return }
+        view.evaluateJavaScript("window.\(name)?.(\(text)); undefined")
     }
 
     func webView(_ view: WKWebView, runOpenPanelWith asked: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
@@ -96,8 +119,12 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
 
     private func ours(_ url: URL) -> Bool {
         if ["about", "blob", "data"].contains(url.scheme ?? "") { return true }
+        #if STORE
+        return url.host == URL(string: site)?.host && url.path == "/open"
+        #else
         if url.host == URL(string: site)?.host { return url.path == "/open" || url.path.hasPrefix("/api/") }
         return url.host?.hasSuffix(".stripe.com") ?? false
+        #endif
     }
     private func outside(_ url: URL) { if ["https", "http", "mailto"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) } }
 
@@ -145,6 +172,10 @@ private final class Weak: NSObject, WKScriptMessageHandler {
 /// The app's own test (tests/run.sh): what the page says of itself, and a picture of the window, written where it asks.
 enum Test {
     static var watching = false
+    /// What the shop says (the store's app alone), to whoever started the test.
+    static func shop(_ said: [String: Any]) { if testing != nil { say("SHOP \(said.mapValues { String(String(describing: $0).prefix(40)) })") } }
+    /// A sandboxed app writes in no folder of the test's, so what it finds goes to its output too (tests/mac-store.sh).
+    static func say(_ words: String) { print(words); fflush(stdout) }
     static func watch(_ window: ViewerWindow, _ view: WKWebView, to folder: String) {
         if watching { return }; watching = true
         let began = Date(), out = URL(fileURLWithPath: folder)
@@ -154,7 +185,9 @@ enum Test {
                 let text = answer as? String ?? "{\"problem\": \"\(problem?.localizedDescription ?? "none")\"}"
                 try? text.write(to: out.appendingPathComponent("page.json"), atomically: true, encoding: .utf8)
                 let over = Date().timeIntervalSince(began), ready = text.contains("\"state\":\"ready\"") || text.contains("\"state\":\"error\"") || !text.contains("\"result\":null")
-                if !ready && over < 90 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: look); return }
+                if !ready && over < 90 { say("PAGE \(text)"); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: look); return }
+                say("PAGE \(text)")
+                if let act = ProcessInfo.processInfo.environment["ALMIGHTY3D_DO"] { view.evaluateJavaScript(act + "; undefined") { _, problem in if let problem { say("DO \(problem)") } } }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                     view.takeSnapshot(with: nil) { image, _ in
                         if let data = image?.tiffRepresentation, let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) { try? png.write(to: out.appendingPathComponent("window.png")) }
@@ -167,11 +200,17 @@ enum Test {
     }
 }
 
-final class Main: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+@MainActor final class Main: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var windows: [ViewerWindow] = []
+    #if STORE
+    lazy var shop = Shop { [weak self] said in self?.windows.forEach { $0.say("almightyStore", said) } }
+    #endif
 
     func applicationWillFinishLaunching(_ notification: Notification) { NSApp.mainMenu = menu() }
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if STORE
+        shop.begin()
+        #endif
         // A file opened with the app has made its window by now.
         DispatchQueue.main.async { if self.windows.isEmpty { self.show(ViewerWindow(files: [])) } }
         NSApp.activate(ignoringOtherApps: true)
@@ -180,10 +219,12 @@ final class Main: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     func application(_ app: NSApplication, open urls: [URL]) {
+        #if !STORE
         for url in urls where url.scheme == "almighty3d" && url.host == "claim" {
             // The link in a pass email turns the pass on in this app, then comes back to the viewer.
             show(ViewerWindow(files: [], address: "/api/unlimited/claim?\(url.query.map { $0 + "&" } ?? "")to=app"))
         }
+        #endif
         let files = urls.filter(\.isFileURL); if files.isEmpty { return }
         // Several at once: what belongs to a model (its .mtl, its textures) comes with it, so only models get windows.
         let beside: Set<String> = ["mtl", "bin", "png", "jpg", "jpeg", "tga", "bmp", "webp", "tif", "tiff"], models = files.filter { !beside.contains($0.pathExtension.lowercased()) }
@@ -199,7 +240,7 @@ final class Main: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func newWindow(_ sender: Any?) { show(ViewerWindow(files: [])) }
     @objc func choose(_ sender: Any?) {
-        let panel = NSOpenPanel(); panel.allowsMultipleSelection = true; panel.message = "Choose a 3D file. Its textures and material files are found by themselves."
+        let panel = NSOpenPanel(); panel.allowsMultipleSelection = true; panel.message = "Choose a 3D file."
         if panel.runModal() == .OK { application(NSApp, open: panel.urls) }
     }
     /// The kinds of file people have a viewer for open with this one from now on. A scene of Blender or Maya, or a sliced print, keeps
@@ -211,15 +252,21 @@ final class Main: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for type in types { group.enter(); NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: type) { problem in DispatchQueue.main.async { if problem == nil { done += 1 }; group.leave() } } }
         group.notify(queue: .main) { let alert = NSAlert(); alert.messageText = done > 0 ? "3D files now open here with a double click." : "macOS did not allow the change."; alert.informativeText = done > 0 ? "To give one kind of file back to another app, select such a file in Finder, press Command and I, and choose the app under Open with." : "Select a 3D file in Finder, press Command and I, choose \(appName) under Open with, and click Change All."; alert.runModal() }
     }
-    @objc func help(_ sender: Any?) { NSWorkspace.shared.open(URL(string: "https://almighty.you/3d-viewer-mac")!) }
+    @objc func help(_ sender: Any?) { NSWorkspace.shared.open(URL(string: "https://almighty.you/contact")!) }
     func validateMenuItem(_ item: NSMenuItem) -> Bool { true }
 
     private func menu() -> NSMenu {
         func item(_ title: String, _ action: Selector?, _ key: String = "", _ also: NSEvent.ModifierFlags = .command) -> NSMenuItem { let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = also; return i }
         func part(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem { let i = NSMenuItem(), m = NSMenu(title: title); items.forEach(m.addItem); i.submenu = m; return i }
+        // The store's apps may not change what opens a file: there it is Finder's own Get Info.
+        #if STORE
+        let takeOver: [NSMenuItem] = []
+        #else
+        let takeOver = [item("Open 3D Files with This App…", #selector(openByDefault(_:))), .separator()]
+        #endif
         let all = NSMenu(), recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
         recents.perform(NSSelectorFromString("_setMenuName:"), with: "NSRecentDocumentsMenu"); recents.addItem(item("Clear Menu", #selector(NSDocumentController.clearRecentDocuments(_:)))); recent.submenu = recents
-        all.addItem(part(appName, [item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(), item("Open 3D Files with This App…", #selector(openByDefault(_:))), .separator(), item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(), item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q")]))
+        all.addItem(part(appName, [item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator()] + takeOver + [item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(), item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q")]))
         all.addItem(part("File", [item("New Window", #selector(newWindow(_:)), "n"), item("Open…", #selector(choose(_:)), "o"), recent, .separator(), item("Close", #selector(NSWindow.performClose(_:)), "w")]))
         all.addItem(part("Edit", [item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(), item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a")]))
         all.addItem(part("View", [item("Reload", #selector(ViewerWindow.reloadPage(_:)), "r"), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]))
@@ -230,7 +277,7 @@ final class Main: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 }
 
 let app = NSApplication.shared
-let main = Main()
+let main = MainActor.assumeIsolated { Main() }
 app.delegate = main
 app.setActivationPolicy(.regular)
 app.run()

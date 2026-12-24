@@ -1,0 +1,24 @@
+name: mac-store
+# Builds the Mac App Store's app and has it open and save real files inside its sandbox.
+on:
+  workflow_dispatch:
+    inputs:
+      site: { description: "The viewer to test against", default: "https://almighty.you" }
+      calls: { description: "The name the app gives the page, when the page does not know the store's own yet", default: "" }
+      os: { description: "Which machine", default: "macos-15" }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  CALLS: ${{ inputs.calls }}
+  TAG: mac-store-${{ github.run_number }}
+jobs:
+  test:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac/build.sh store 1 && bash tests/mac-store.sh "mac/out/store/Almighty 3D.app" said "${{ inputs.site }}"
+      - if: always()
+        run: zip -qr said-store.zip said && bash scripts/release.sh said-store.zip
