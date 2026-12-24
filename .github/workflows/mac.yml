@@ -14,7 +14,7 @@ env:
   TAG: mac-${{ github.run_number }}
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.app && 'ubuntu-latest' || 'macos-15' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
