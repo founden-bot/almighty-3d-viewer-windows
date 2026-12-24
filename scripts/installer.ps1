@@ -9,6 +9,8 @@ $lines = foreach ($group in $manifest.SelectNodes("//*[local-name()='FileTypeAss
   "Root: HKCU; Subkey: ""Software\Classes\$class\DefaultIcon""; ValueType: string; ValueData: ""{app}\Almighty3D.exe,0"""
   "Root: HKCU; Subkey: ""Software\Classes\$class\shell\open\command""; ValueType: string; ValueData: """"""{app}\Almighty3D.exe"""" """"%1"""""""
   $picture = $group.SelectSingleNode("*[local-name()='ThumbnailHandler']")
+  # The app's own class carries the pictures too: for .3mf, which Windows draws itself, ours come with choosing the app for it.
+  if ($picture) { "Root: HKCU; Subkey: ""Software\Classes\$class\ShellEx\{{e357fccd-a995-4576-b01f-234630154e96}""; ValueType: string; ValueData: ""{{$($picture.Clsid)}""" }
   foreach ($type in $group.SelectNodes(".//*[local-name()='FileType']")) {
     $t = $type.InnerText
     "Root: HKCU; Subkey: ""Software\Almighty 3D Viewer\Capabilities\FileAssociations""; ValueType: string; ValueName: ""$t""; ValueData: ""$class"""
