@@ -42,6 +42,8 @@ P
 check box/box.gltf "box.gltf|box.bin|textures/wood.png"; check crate.obj "crate.obj|crate.mtl|crate-colour.png"; check part.stl "part.stl"
 kill "$(cat "$OUT/server.pid")" 2>/dev/null
 
+GL=$(swiftc -O "$HERE/tests/webgl.swift" -o "$OUT/webgl-of" && "$OUT/webgl-of"); rm -f "$OUT/webgl-of"; echo "3D in a page on this Mac: $GL"
+[ "$GL" = none ] && { say SKIP "the viewer's window: this Mac has no graphics chip a page can draw with"; SITE=; }
 if [ -n "$SITE" ]; then for f in "$MODELS/Orc cook.fbx" "$MODELS/Knight.glb"; do
   d="$OUT/live-$(basename "$f")"; run "$f" "$d" "$SITE"; grep -q '"state":"ready"' "$d/page.json" && say PASS "$(basename "$f"): on the stage" || say FAIL "$(basename "$f"): on the stage"
 done; fi

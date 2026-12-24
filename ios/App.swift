@@ -1,4 +1,5 @@
 import QuickLook
+import QuickLookThumbnailing
 import StoreKit
 import UIKit
 import WebKit
@@ -7,7 +8,12 @@ import WebKit
 /// a file it reads on the device, what the page makes goes to the share sheet, a model stands in the room through Apple's own AR
 /// view, and Unlimited is bought through Apple (Shop.swift). The pictures in Files and the preview there are the two
 /// extensions beside this program (look/).
+#if targetEnvironment(simulator)
 let settings = ProcessInfo.processInfo.environment
+#else
+/// A test's settings are read in the simulator alone.
+let settings: [String: String] = [:]
+#endif
 let site = settings["ALMIGHTY3D_SITE"] ?? "https://almighty.you"
 let testing = settings["ALMIGHTY3D_TEST"]
 
@@ -52,6 +58,8 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         // In a test, a worker that stops says where, in the page's own list of problems.
         if testing != nil { setup.userContentController.addUserScript(WKUserScript(source: "window.problems = []; window.Worker = class extends Worker { constructor(at, how) { super(at, how); this.addEventListener('error', (e) => window.problems.push([at, e.message, e.filename, e.lineno].join(' '))) } }", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         setup.allowsInlineMediaPlayback = true
+        // The site is the app's own (WKAppBoundDomains), so its keeper (open-sw.js) may keep the viewer on the device for a start without internet.
+        setup.limitsNavigationsToAppBoundDomains = site == "https://almighty.you"
         view_ = WKWebView(frame: .zero, configuration: setup); view_.navigationDelegate = self; view_.uiDelegate = self; view_.allowsLinkPreview = false; view_.scrollView.contentInsetAdjustmentBehavior = .never; view_.scrollView.alwaysBounceVertical = false
         if testing != nil { view_.isInspectable = true }
         words.numberOfLines = 0; words.textAlignment = .center; words.font = .preferredFont(forTextStyle: .body); words.textColor = .darkGray; words.adjustsFontForContentSizeCategory = true
@@ -62,6 +70,8 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         NSLayoutConstraint.activate([view_.topAnchor.constraint(equalTo: safe.topAnchor), view_.leadingAnchor.constraint(equalTo: safe.leadingAnchor), view_.trailingAnchor.constraint(equalTo: safe.trailingAnchor), view_.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
             cover.centerXAnchor.constraint(equalTo: safe.centerXAnchor), cover.centerYAnchor.constraint(equalTo: safe.centerYAnchor), cover.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -48)])
         shop.begin(); start()
+        if let testing, let files = settings["ALMIGHTY3D_PICTURES"] { Test.pictures(of: files.split(separator: "|").map { URL(fileURLWithPath: String($0)) }, to: testing) }
+        if testing != nil, let look = settings["ALMIGHTY3D_LOOK"] { room = URL(fileURLWithPath: look); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let show = QLPreviewController(); show.dataSource = self; self.present(show, animated: false) } }
     }
 
     private func start() {
@@ -70,7 +80,7 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     }
     private func up() { pageUp = true; cover.isHidden = true; view_.isHidden = false }
     private func missing() {
-        pageUp = false; words.text = "The viewer comes from almighty.you when the app starts. Check your internet connection and try again."; wheel.stopAnimating(); again.isHidden = false; cover.isHidden = false; view_.isHidden = true
+        pageUp = false; words.text = "The first start needs the internet, because the viewer comes from almighty.you. Check your connection and try again."; wheel.stopAnimating(); again.isHidden = false; cover.isHidden = false; view_.isHidden = true
     }
 
     // MARK: files
@@ -186,6 +196,20 @@ enum Test {
         guard let testing else { return }
         notes += "\(String(format: "%.2f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) \(words)\n"; try? notes.write(toFile: testing + "/notes.txt", atomically: true, encoding: .utf8)
     }
+    static func shop(_ said: [String: Any]) {
+        guard let testing else { return }
+        note("shop: \(said.mapValues { String(String(describing: $0).prefix(24)) })"); if let record = said["transaction"] as? String { try? record.write(toFile: testing + "/record.txt", atomically: true, encoding: .utf8) }
+    }
+    /// The pictures Files would show, asked for as Files asks for them.
+    static func pictures(of files: [URL], to folder: String) {
+        for file in files {
+            let ask = QLThumbnailGenerator.Request(fileAt: file, size: CGSize(width: 160, height: 160), scale: 3, representationTypes: .thumbnail), began = Date()
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: ask) { got, problem in
+                try? got?.uiImage.pngData()?.write(to: URL(fileURLWithPath: folder + "/picture-\(file.lastPathComponent).png"))
+                DispatchQueue.main.async { note("picture of \(file.lastPathComponent): \(got == nil ? "none, \(problem?.localizedDescription ?? "")" : "made") in \(String(format: "%.1f", Date().timeIntervalSince(began))) s") }
+            }
+        }
+    }
     static func watch(_ view: WKWebView, to folder: String) {
         if watching { return }; watching = true; let began = Date(); var pressed = false
         func look() {
@@ -194,7 +218,8 @@ enum Test {
                 try? text.write(toFile: folder + "/page.json", atomically: true, encoding: .utf8)
                 let ready = text.contains("\"state\":\"ready\"") || text.contains("\"state\":\"error\"") || !text.contains("\"result\":null")
                 if ready, !pressed { pressed = true; try? "\(over)".write(toFile: folder + "/ready.txt", atomically: true, encoding: .utf8)
-                    if let press = settings["ALMIGHTY3D_PRESS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { view.evaluateJavaScript("[...document.querySelectorAll('button')].find((b) => b.innerText.includes(\(String(reflecting: press))))?.click(); undefined") } } }
+                    let press = settings["ALMIGHTY3D_PRESS"].map { "[...document.querySelectorAll('button')].find((b) => b.innerText.includes(\(String(reflecting: $0))))?.click()" }
+                    if let act = settings["ALMIGHTY3D_DO"] ?? press { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { view.evaluateJavaScript(act + "; undefined") } } }
                 if over < 150 { DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: look) }
             }
         }

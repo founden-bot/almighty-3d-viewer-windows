@@ -6,7 +6,7 @@ import StoreKit
     private let id = "you.almighty.viewer.unlimited"
     private let say: ([String: Any]) -> Void
     private var product: Product?
-    init(_ say: @escaping ([String: Any]) -> Void) { self.say = say }
+    init(_ say: @escaping ([String: Any]) -> Void) { self.say = { Test.shop($0); say($0) } }
 
     /// Purchases that end outside the app: approved by a parent, or made on another device.
     func begin() { Task { for await bought in Transaction.updates { await take(bought) } } }

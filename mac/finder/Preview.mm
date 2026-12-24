@@ -124,6 +124,8 @@ static NSImage* room() {
       SCNView* v = [[SCNView alloc] initWithFrame:self.view.bounds options:nil]; v.scene = scene; v.pointOfView = eye; v.antialiasingMode = SCNAntialiasingModeMultisampling4X; 
 #if TARGET_OS_IPHONE
       v.backgroundColor = UIColor.systemBackgroundColor;
+      // A phone held upright is narrow: the model fits its width there, and its height when it lies.
+      eye.camera.projectionDirection = self.view.bounds.size.width < self.view.bounds.size.height ? SCNCameraProjectionDirectionHorizontal : SCNCameraProjectionDirectionVertical;
 #else
       v.backgroundColor = NSColor.textBackgroundColor;
 #endif

@@ -14,6 +14,8 @@ opened and are not uploaded.
   3MF, PLY, OFF, and the pictures that .blend, FreeCAD and G-code files carry), with
   Google's Draco and Arseny Kapoulkine's meshoptimizer for packed GLB files (`thumbnails/other/`, each under its own licence)
 - `store/`: the Microsoft Store package
+- `mac/`: the Mac app ([almighty.you/3d-viewer-mac](https://almighty.you/3d-viewer-mac)), with the same pictures in Finder and on the space bar
+- `ios/`: the iPhone and iPad app, with the same pictures in Files, and a model in the room through Apple's AR view
 - `.github/workflows/build.yml`: builds, installs the package on real Windows, and opens real files with it
 
 © O-mega Enterprise, Inc.
