@@ -86,7 +86,7 @@ bool readFbx(const uint8_t* d, size_t n, Model& m) {
   auto texture = [&](int64_t id) {
     auto t = textures.find(id); if (t != textures.end()) return t->second;
     int out = -1;
-    for (auto& v : under[id]) { auto o = by.find(v.from); if (o == by.end() || o->second->name != "Video") continue; const Node* c = o->second->find("Content"); if (!c || c->values.empty()) continue; auto b = text(c->values[0]); Picture p; if (b.size() > 16 && decodeImage((const uint8_t*)b.data(), b.size(), p)) { m.textures.push_back(std::move(p)); out = (int)m.textures.size() - 1; break; } }
+    for (auto& v : under[id]) { auto o = by.find(v.from); if (o == by.end() || o->second->name != "Video") continue; const Node* c = o->second->find("Content"); if (!c || c->values.empty()) continue; auto b = text(c->values[0]); Pixels p; if (b.size() > 16 && decodeImage((const uint8_t*)b.data(), b.size(), p)) { m.textures.push_back(std::move(p)); out = (int)m.textures.size() - 1; break; } }
     return textures[id] = out;
   };
   auto material = [&](int64_t id) {

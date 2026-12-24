@@ -173,7 +173,7 @@ struct Builder {
 bool read3mf(const uint8_t* d, size_t n, Model& m) {
   Zip zip; zip.d = d; zip.n = n; if (!zip.open()) return false;
   std::vector<uint8_t> x;
-  for (const char* own : {"metadata/plate_1.png", "metadata/thumbnail.png", "thumbnails/thumbnail.png", "metadata/top_1.png"}) { x.clear(); if (zip.get(own, x, 64 << 20) && decodeImage(x.data(), x.size(), m.own) && m.own.width >= 64 && m.own.height >= 64) return true; m.own = Picture{}; }
+  if (!m.shapes) for (const char* own : {"metadata/plate_1.png", "metadata/thumbnail.png", "thumbnails/thumbnail.png", "metadata/top_1.png"}) { x.clear(); if (zip.get(own, x, 64 << 20) && decodeImage(x.data(), x.size(), m.own) && m.own.width >= 64 && m.own.height >= 64) return true; m.own = Pixels{}; }
   std::string root; for (auto& e : zip.all) if (e.first.size() > 6 && e.first.compare(e.first.size() - 6, 6, ".model") == 0 && (root.empty() || e.first == "3d/3dmodel.model")) root = e.first;
   if (root.empty()) return false;
   m.zUp = true; Builder b{zip, m, {}}; File* f = b.file(root); if (!f) return false;

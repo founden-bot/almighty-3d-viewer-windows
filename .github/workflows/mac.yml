@@ -1,0 +1,37 @@
+name: mac
+# Builds the Mac app, installs it on a Mac and has Finder, the space bar and the app itself open real files.
+on:
+  workflow_dispatch:
+    inputs:
+      site: { description: "The viewer to test against (empty: the hand-over alone)", default: "" }
+      app: { description: "A finished app to test instead (the address of its .zip or .dmg)", default: "" }
+      os: { description: "Which machines", default: '["macos-15", "macos-26"]' }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: mac-${{ github.run_number }}
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if [ -n "${{ inputs.app }}" ]; then curl -sfL "${{ inputs.app }}" -o "app.${{ endsWith(inputs.app, '.dmg') && 'dmg' || 'zip' }}"
+          else bash mac/build.sh && (cd mac/out && ditto -c -k --keepParent "Almighty 3D Viewer.app" ../../app.zip); fi
+          bash scripts/release.sh app.*
+  test:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: "${{ fromJSON(inputs.os) }}" } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download "$TAG" -p 'app.*'; sw_vers; mkdir -p here
+          if [ -f app.dmg ]; then hdiutil attach app.dmg -mountpoint /tmp/dmg -nobrowse -quiet; ditto "/tmp/dmg/Almighty 3D Viewer.app" "here/Almighty 3D Viewer.app"; xcrun stapler validate app.dmg; spctl -a -vv -t exec "here/Almighty 3D Viewer.app"; else ditto -x -k app.zip here; fi
+          bash tests/mac.sh "here/Almighty 3D Viewer.app" said "${{ inputs.site }}"
+      - if: always()
+        run: mv said "said-${{ matrix.os }}" && zip -qr "said-${{ matrix.os }}.zip" "said-${{ matrix.os }}" && gh release upload "$TAG" "said-${{ matrix.os }}.zip" --clobber

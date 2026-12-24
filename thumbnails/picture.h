@@ -6,14 +6,14 @@
 #include <cstdint>
 #include <vector>
 
-struct Picture {
+struct Pixels {
   int width = 0, height = 0;
   std::vector<uint8_t> rgba;  // straight alpha, rows from the top
 };
 
 // Given by the system the code runs on (Windows Imaging in handler.cpp; the test on a Mac has its own): a PNG or JPEG.
-bool decodeImage(const uint8_t* data, size_t size, Picture& out);
+bool decodeImage(const uint8_t* data, size_t size, Pixels& out);
 
 // The model's picture, size x size, on nothing. False when the file is not one of the formats, is damaged, or needs another
 // program (a GLB with Draco compression): Explorer then shows the app's icon.
-bool drawModel(const uint8_t* data, size_t size, int side, Picture& out);
+bool drawModel(const uint8_t* data, size_t size, int side, Pixels& out);

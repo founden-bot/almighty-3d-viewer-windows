@@ -6,26 +6,8 @@
 namespace {
 struct Light { V3 to; float r, g, b; };
 
-// Which format the bytes are in, by what they say themselves: Explorer hands over a stream without a name.
-bool read(const uint8_t* d, size_t n, Model& m) {
-  if (n < 16) return false;
-  auto starts = [&](const char* s) { size_t l = std::strlen(s); return n >= l && !std::memcmp(d, s, l); };
-  if (starts("glTF")) return readGlb(d, n, m);
-  if (starts("Kaydara FBX Binary")) return readFbx(d, n, m);
-  if (starts("GCDE")) return readGcode(d, n, m);
-  if (starts("PK\x03\x04")) return read3mf(d, n, m);
-  if (starts("BLENDER")) return readBlend(d, n, m);
-  if (starts("ply\n") || starts("ply\r")) return readPly(d, n, m);
-  if (starts("OFF") || starts("COFF") || starts("NOFF")) return readOff(d, n, m);
-  if (readStl(d, n, m)) return true;
-  m = Model{};
-  if (readGcode(d, n, m)) return true;
-  m = Model{};
-  return readObj(d, n, m);
-}
-
 struct Texel { float r, g, b, a; };
-Texel sample(const Picture& t, float u, float v, const float* toLinear) {
+Texel sample(const Pixels& t, float u, float v, const float* toLinear) {
   if (t.width <= 0 || t.height <= 0) return {1, 1, 1, 1};
   u -= std::floor(u); v -= std::floor(v);
   float x = u * t.width - 0.5f, y = v * t.height - 0.5f; int x0 = (int)std::floor(x), y0 = (int)std::floor(y); float fx = x - x0, fy = y - y0;
@@ -39,9 +21,9 @@ Texel sample(const Picture& t, float u, float v, const float* toLinear) {
 }
 
 // Halved until its points are about as fine as the picture's, so a large texture does not turn to noise.
-void shrink(Picture& t, int to) {
+void shrink(Pixels& t, int to) {
   while (t.width > to * 2 && t.height > to * 2) {
-    Picture h; h.width = t.width / 2; h.height = t.height / 2; h.rgba.resize((size_t)h.width * h.height * 4);
+    Pixels h; h.width = t.width / 2; h.height = t.height / 2; h.rgba.resize((size_t)h.width * h.height * 4);
     for (int y = 0; y < h.height; y++) for (int x = 0; x < h.width; x++) for (int k = 0; k < 4; k++) {
       const uint8_t* q = &t.rgba[((size_t)y * 2 * t.width + x * 2) * 4 + k]; size_t row = (size_t)t.width * 4;
       h.rgba[((size_t)y * h.width + x) * 4 + k] = (uint8_t)((q[0] + q[4] + q[row] + q[row + 4] + 2) / 4);
@@ -50,7 +32,7 @@ void shrink(Picture& t, int to) {
   }
 }
 
-bool ownPicture(Picture& own, int side, Picture& out) {
+bool ownPicture(Pixels& own, int side, Pixels& out) {
   // The file's own picture, trimmed to what is on it, centred on a square.
   int x0 = own.width, y0 = own.height, x1 = -1, y1 = -1;
   for (int y = 0; y < own.height; y++) for (int x = 0; x < own.width; x++) if (own.rgba[((size_t)y * own.width + x) * 4 + 3] > 8) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
@@ -73,15 +55,39 @@ bool ownPicture(Picture& own, int side, Picture& out) {
 }
 }  // namespace
 
-bool drawModel(const uint8_t* data, size_t size, int side, Picture& out) {
+// Which format the bytes are in, by what they say themselves: Explorer hands over a stream without a name.
+static bool readAny(const uint8_t* d, size_t n, Model& m) {
+  if (n < 16) return false;
+  const bool shapes = m.shapes;
+  auto starts = [&](const char* s) { size_t l = std::strlen(s); return n >= l && !std::memcmp(d, s, l); };
+  if (starts("glTF")) return readGlb(d, n, m);
+  if (starts("Kaydara FBX Binary")) return readFbx(d, n, m);
+  if (starts("GCDE")) return readGcode(d, n, m);
+  if (starts("PK\x03\x04")) return read3mf(d, n, m);
+  if (starts("BLENDER")) return readBlend(d, n, m);
+  if (starts("ply\n") || starts("ply\r")) return readPly(d, n, m);
+  if (starts("OFF") || starts("COFF") || starts("NOFF")) return readOff(d, n, m);
+  if (readStl(d, n, m)) return true;
+  m = Model{}; m.shapes = shapes;
+  if (readGcode(d, n, m)) return true;
+  m = Model{}; m.shapes = shapes;
+  return readObj(d, n, m);
+}
+
+bool readModel(const uint8_t* d, size_t n, Model& m) {
+  if (!readAny(d, n, m)) return false;
+  if (m.materials.empty() && m.own.width <= 0) m.materials.push_back(Material{});
+  // White clay on a white folder is no picture: a plain light material is drawn a little darker.
+  for (auto& x : m.materials) if (x.texture < 0 && std::min({x.r, x.g, x.b}) > 0.45f) { x.r *= 0.55f; x.g *= 0.57f; x.b *= 0.6f; }
+  return m.own.width > 0 || !m.triangles.empty();
+}
+
+bool drawModel(const uint8_t* data, size_t size, int side, Pixels& out) {
   if (side < 16 || side > 2048) return false;
   Model model;
-  if (!read(data, size, model)) return false;
+  if (!readModel(data, size, model)) return false;
   if (model.own.width > 0) return ownPicture(model.own, side, out);
   if (model.triangles.empty()) return false;
-  if (model.materials.empty()) model.materials.push_back(Material{});
-  // White clay on a white folder is no picture: a plain light material is drawn a little darker.
-  for (auto& x : model.materials) if (x.texture < 0 && std::min({x.r, x.g, x.b}) > 0.45f) { x.r *= 0.55f; x.g *= 0.57f; x.b *= 0.6f; }
 
   // Seen from the front, a little from the side and above: along `back`, with `up` up. A piece that lies flat is looked down on.
   auto turn = [&](V3 p) { return model.zUp ? V3{p.x, p.z, -p.y} : p; };
@@ -120,7 +126,7 @@ bool drawModel(const uint8_t* data, size_t size, int side, Picture& out) {
     if (behind && !mat.twoSided) continue;
     int x0 = std::max(0, (int)std::floor(std::min({px[0], px[1], px[2]}))), x1 = std::min(big - 1, (int)std::ceil(std::max({px[0], px[1], px[2]})));
     int y0 = std::max(0, (int)std::floor(std::min({py[0], py[1], py[2]}))), y1 = std::min(big - 1, (int)std::ceil(std::max({py[0], py[1], py[2]})));
-    float inv = 1 / area; const Picture* tex = mat.texture >= 0 && (size_t)mat.texture < model.textures.size() && model.textures[mat.texture].width > 0 ? &model.textures[mat.texture] : nullptr;
+    float inv = 1 / area; const Pixels* tex = mat.texture >= 0 && (size_t)mat.texture < model.textures.size() && model.textures[mat.texture].width > 0 ? &model.textures[mat.texture] : nullptr;
     for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
       float cx = x + 0.5f, cy = y + 0.5f;
       float w0 = ((px[1] - cx) * (py[2] - cy) - (px[2] - cx) * (py[1] - cy)) * inv, w1 = ((px[2] - cx) * (py[0] - cy) - (px[0] - cx) * (py[2] - cy)) * inv, w2 = 1 - w0 - w1;

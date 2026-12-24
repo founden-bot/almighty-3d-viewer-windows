@@ -108,7 +108,7 @@ struct Reader {
     int s = t["source"].at(); if (s < 0) s = t["extensions"]["EXT_texture_webp"]["source"].at();
     if (s < 0 || (size_t)s >= known.size()) return -1;
     if (known[s] != -2) return known[s];
-    known[s] = -1; const uint8_t* at; size_t length; Picture p; if (!part(g["images"][s]["bufferView"].at(), at, length) || !decodeImage(at, length, p)) return -1;
+    known[s] = -1; const uint8_t* at; size_t length; Pixels p; if (!part(g["images"][s]["bufferView"].at(), at, length) || !decodeImage(at, length, p)) return -1;
     m.textures.push_back(std::move(p)); return known[s] = (int)m.textures.size() - 1;
   }
   bool mesh(const Json& node, int at) {

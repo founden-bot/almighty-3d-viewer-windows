@@ -39,13 +39,16 @@ struct Triangle { Corner c[3]; int material = 0; };
 struct Model {
   std::vector<Triangle> triangles;
   std::vector<Material> materials;
-  std::vector<Picture> textures;
+  std::vector<Pixels> textures;
   bool zUp = false;
-  Picture own;  // a picture the file carries itself (a slicer's, Blender's): used as it is
+  Pixels own;  // a picture the file carries itself (a slicer's, Blender's): used as it is
+  bool shapes = false;  // asked for by the reader's caller: the shapes, also where the file carries a picture of them
 };
 
 constexpr size_t MOST_TRIANGLES = 6'000'000;
 
+// Any of the formats below, by what the bytes say of themselves.
+bool readModel(const uint8_t* d, size_t n, Model& m);
 bool readStl(const uint8_t* d, size_t n, Model& m);
 bool readObj(const uint8_t* d, size_t n, Model& m);
 bool readPly(const uint8_t* d, size_t n, Model& m);

@@ -18,4 +18,18 @@ if (window.chrome && chrome.webview) {
   });
   chrome.webview.postMessage({ type: "ready" });
 }
+// The Mac app: it calls almightyOpen, and answers the file question itself.
+if (window.webkit?.messageHandlers?.almighty) {
+  window.almightyOpen = ({ paths, models }) => {
+    const ask = document.createElement("input"); ask.type = "file"; ask.multiple = true;
+    ask.onchange = async () => {
+      const files = [];
+      for (const [i, file] of [...ask.files].entries()) { const bytes = new Uint8Array(await file.arrayBuffer()); files.push({ path: paths[i], name: file.name, size: file.size, sum: bytes.reduce((a, b) => (a + b) % 65521, 0) }); }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["saved by the page"])); a.download = "made here.stl"; a.click();
+      window.result = { said: "open", models, files }; document.title = files.length ? files[0].name + " - tested" : "nothing"; document.getElementById("p").textContent = JSON.stringify(window.result);
+    };
+    ask.click();
+  };
+  webkit.messageHandlers.almighty.postMessage({ type: "ready" });
+}
 </script>

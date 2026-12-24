@@ -23,7 +23,7 @@ template <class T> struct Held {
   T** operator&() { return &p; } T* operator->() const { return p; } operator T*() const { return p; }
 };
 
-bool decodeImage(const uint8_t* data, size_t size, Picture& out) {
+bool decodeImage(const uint8_t* data, size_t size, Pixels& out) {
   if (size > 0x7fffffff) return false;
   Held<IWICImagingFactory> factory; Held<IWICStream> stream; Held<IWICBitmapDecoder> decoder; Held<IWICBitmapFrameDecode> frame; Held<IWICFormatConverter> plain; UINT w = 0, h = 0;
   if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) return false;
@@ -32,7 +32,7 @@ bool decodeImage(const uint8_t* data, size_t size, Picture& out) {
   if (FAILED(frame->GetSize(&w, &h)) || !w || !h || w > 8192 || h > 8192) return false;
   if (FAILED(factory->CreateFormatConverter(&plain)) || FAILED(plain->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) return false;
   out.width = (int)w; out.height = (int)h; out.rgba.resize((size_t)w * h * 4);
-  if (FAILED(plain->CopyPixels(nullptr, w * 4, (UINT)out.rgba.size(), out.rgba.data()))) { out = Picture{}; return false; }
+  if (FAILED(plain->CopyPixels(nullptr, w * 4, (UINT)out.rgba.size(), out.rgba.data()))) { out = Pixels{}; return false; }
   return true;
 }
 
@@ -63,7 +63,7 @@ class ModelPicture final : public IInitializeWithStream, public IThumbnailProvid
       STATSTG about{}; if (FAILED(file->Stat(&about, STATFLAG_NONAME)) || about.cbSize.QuadPart > LARGEST || about.cbSize.QuadPart < 16) return E_FAIL;
       std::vector<uint8_t> bytes((size_t)about.cbSize.QuadPart); size_t have = 0;
       while (have < bytes.size()) { ULONG got = 0; HRESULT r = file->Read(bytes.data() + have, (ULONG)std::min<size_t>(bytes.size() - have, 16u << 20), &got); if (FAILED(r)) return r; if (!got) break; have += got; }
-      Picture p; if (!drawModel(bytes.data(), have, (int)std::min(1024u, std::max(32u, side)), p)) return E_FAIL;
+      Pixels p; if (!drawModel(bytes.data(), have, (int)std::min(1024u, std::max(32u, side)), p)) return E_FAIL;
       BITMAPINFO info{}; info.bmiHeader = {sizeof(BITMAPINFOHEADER), p.width, -p.height, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* at = nullptr;
       HBITMAP made = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &at, nullptr, 0); if (!made) return E_OUTOFMEMORY;
       auto* o = static_cast<uint8_t*>(at); const uint8_t* s = p.rgba.data();
