@@ -11,8 +11,10 @@ foreach ($kind in 'x64', 'arm64', 'x86') {
   $layout = "out/store/$kind"
   New-Item $layout -ItemType Directory -Force | Out-Null
   Copy-Item out/app/* $layout -Recurse
-  # WebView2's own library: the one this processor needs.
-  Get-ChildItem "$layout/runtimes" -Directory -ErrorAction Ignore | Where-Object Name -ne "win-$kind" | Remove-Item -Recurse -Force
+  # WebView2's own library: the one this processor needs. On Arm that is two: .NET Framework runs this app as x64 there, and
+  # natively where Windows is told to.
+  $needs = @("win-$kind") + $(if ($kind -eq 'arm64') { 'win-x64' })
+  Get-ChildItem "$layout/runtimes" -Directory | Where-Object Name -notin $needs | Remove-Item -Recurse -Force
   Copy-Item "out/thumbnails/$kind/Almighty3D.Thumbnails.dll" $layout
   Copy-Item store/images $layout/images -Recurse
   $manifest = Get-Content store/AppxManifest.xml -Raw -Encoding utf8

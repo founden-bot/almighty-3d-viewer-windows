@@ -9,14 +9,19 @@ public static class Shell {
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string path, IntPtr context, [In] ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IFactory item);
   [DllImport("gdi32.dll")] static extern int GetObject(IntPtr bitmap, int size, out Bitmap32 about);
   [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
+  [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr screen, IntPtr bitmap, uint first, uint rows, byte[] to, ref Head head, uint use);
+  [StructLayout(LayoutKind.Sequential)] struct Head { public int size, width, height; public short planes, bits; public int compression, length, x, y, used, important; public int colour; }
   [StructLayout(LayoutKind.Sequential)] struct Bitmap32 { public int type, width, height, stride; public short planes, bits; public IntPtr data; }
   public static string Save(string file, string to) {
     var id = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"); IFactory item; SHCreateItemFromParsingName(file, IntPtr.Zero, ref id, out item); IntPtr made;
     int r = item.GetImage(new Size { w = 256, h = 256 }, 8, out made); if (r != 0) return "none (0x" + r.ToString("x8") + ")";
     Bitmap32 b; GetObject(made, Marshal.SizeOf(typeof(Bitmap32)), out b); long seen = 0;
+    // Asked for from the top down, whichever way the bitmap itself lies.
+    var head = new Head { size = 40, width = b.width, height = -b.height, planes = 1, bits = 32 }; var all = new byte[b.width * b.height * 4]; GetDIBits(GetDC(IntPtr.Zero), made, 0, (uint)b.height, all, ref head, 0);
     using (var copy = new Bitmap(b.width, b.height, PixelFormat.Format32bppPArgb)) {
-      var d = copy.LockBits(new Rectangle(0, 0, b.width, b.height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb); var row = new byte[b.width * 4];
-      for (int y = 0; y < b.height; y++) { Marshal.Copy(b.data + (b.height - 1 - y) * b.stride, row, 0, row.Length); for (int x = 3; x < row.Length; x += 4) if (row[x] > 0) seen++; Marshal.Copy(row, 0, d.Scan0 + y * d.Stride, row.Length); }
+      var d = copy.LockBits(new Rectangle(0, 0, b.width, b.height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb); int wide = b.width * 4;
+      for (int y = 0; y < b.height; y++) { for (int x = 3; x < wide; x += 4) if (all[y * wide + x] > 0) seen++; Marshal.Copy(all, y * wide, d.Scan0 + y * d.Stride, wide); }
       copy.UnlockBits(d); copy.Save(to, ImageFormat.Png);
     }
     DeleteObject(made); return b.width + "x" + b.height + " drawn " + (100 * seen / Math.Max(1, b.width * b.height)) + "%";
