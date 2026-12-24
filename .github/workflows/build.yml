@@ -31,7 +31,7 @@ jobs:
         run: scripts/store-package.ps1 $env:V
       - shell: bash
         run: |
-          (cd out && 7z a -bso0 store-test.zip ./store/test.msix ./store/test.cer)
+          (cd out && 7z a -bso0 store-test.zip store/test.msix store/test.cer)
           bash scripts/release.sh out/store/Almighty-3D-Viewer-*.msix out/store-test.zip
   live:
     needs: build
