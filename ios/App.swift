@@ -49,6 +49,8 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         setup.userContentController.add(Weak(self), name: "almighty")
         // Two fingers move the model, never the page.
         setup.userContentController.addUserScript(WKUserScript(source: "document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover')", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // In a test, a worker that stops says where, in the page's own list of problems.
+        if testing != nil { setup.userContentController.addUserScript(WKUserScript(source: "window.problems = []; window.Worker = class extends Worker { constructor(at, how) { super(at, how); this.addEventListener('error', (e) => window.problems.push([at, e.message, e.filename, e.lineno].join(' '))) } }", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         setup.allowsInlineMediaPlayback = true
         view_ = WKWebView(frame: .zero, configuration: setup); view_.navigationDelegate = self; view_.uiDelegate = self; view_.allowsLinkPreview = false; view_.scrollView.contentInsetAdjustmentBehavior = .never; view_.scrollView.alwaysBounceVertical = false
         if testing != nil { view_.isInspectable = true }
@@ -90,16 +92,17 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     private func hand() {
         guard listening, !waiting.isEmpty else { return }
         handing = waiting; let paths = waiting.map(\.lastPathComponent); waiting = []
-        dismiss(animated: false); say("almightyOpen", ["paths": paths, "models": 1])
+        Test.note("hands \(paths)"); dismiss(animated: false); say("almightyOpen", ["paths": paths, "models": 1])
     }
     /// The page calls these functions its own (components/viewer-app/ViewerApp.tsx, store-app.ts).
     private func say(_ name: String, _ what: [String: Any]) {
         guard let json = try? JSONSerialization.data(withJSONObject: what), let text = String(data: json, encoding: .utf8) else { return }
-        view_.evaluateJavaScript("window.\(name)?.(\(text)); undefined")
+        view_.evaluateJavaScript("window.\(name)?.(\(text)); undefined") { _, problem in if let problem { Test.note("\(name): \(problem)") } }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == URL(string: site)?.host, let type = (message.body as? [String: Any])?["type"] as? String else { return }
+        Test.note("page says \(type)")
         switch type {
         case "ready": listening = true; hand(); shop.tell()
         case "buy": shop.buy()
@@ -110,6 +113,7 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     }
 
     func webView(_ view: WKWebView, runOpenPanelWith asked: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
+        Test.note("asks for files, answered: \(handing != nil)")
         if let files = handing { handing = nil; return done(files) }
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true); picker.allowsMultipleSelection = asked.allowsMultipleSelection; picker.delegate = self; choosing = done; present(picker, animated: true)
     }
@@ -118,7 +122,7 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
 
     // MARK: the page
 
-    func webView(_ view: WKWebView, didCommit navigation: WKNavigation!) { up() }
+    func webView(_ view: WKWebView, didCommit navigation: WKNavigation!) { Test.note("page arrives"); up() }
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) { up(); if let testing { Test.watch(view, to: testing) } }
     func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError problem: Error) {
         // A download or a link that opens elsewhere ends a navigation too, and neither is a page that failed.
@@ -177,11 +181,15 @@ private final class Weak: NSObject, WKScriptMessageHandler {
 
 /// The app's own test (tests/ios.sh): what the page says of itself, written where it asks; and what it is told to press.
 enum Test {
-    static var watching = false
+    static var watching = false, notes = ""
+    static func note(_ words: String) {
+        guard let testing else { return }
+        notes += "\(String(format: "%.2f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) \(words)\n"; try? notes.write(toFile: testing + "/notes.txt", atomically: true, encoding: .utf8)
+    }
     static func watch(_ view: WKWebView, to folder: String) {
         if watching { return }; watching = true; let began = Date(); var pressed = false
         func look() {
-            view.evaluateJavaScript("JSON.stringify({ state: document.querySelector('[data-app-state]')?.getAttribute('data-app-state') ?? null, result: window.result ?? null, title: document.title, worker: 'serviceWorker' in navigator, wide: document.documentElement.scrollWidth, words: document.body.innerText.slice(0, 6000), error: document.querySelector('#glb-file-error')?.innerText ?? null })") { answer, problem in
+            view.evaluateJavaScript("JSON.stringify({ state: document.querySelector('[data-app-state]')?.getAttribute('data-app-state') ?? null, result: window.result ?? null, title: document.title, problems: window.problems ?? null, worker: 'serviceWorker' in navigator, wide: document.documentElement.scrollWidth, words: document.body.innerText.slice(0, 6000), error: document.querySelector('#glb-file-error')?.innerText ?? null })") { answer, problem in
                 let text = answer as? String ?? "{\"problem\": \"\(problem?.localizedDescription ?? "none")\"}", over = Date().timeIntervalSince(began)
                 try? text.write(toFile: folder + "/page.json", atomically: true, encoding: .utf8)
                 let ready = text.contains("\"state\":\"ready\"") || text.contains("\"state\":\"error\"") || !text.contains("\"result\":null")
