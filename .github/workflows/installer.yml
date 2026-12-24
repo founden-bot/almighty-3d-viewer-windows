@@ -56,7 +56,9 @@ jobs:
           Invoke-WebRequest https://almighty.you/models/duck.glb -OutFile live-models/duck.glb
           [Environment]::SetEnvironmentVariable('ALMIGHTY3D_SITE', 'https://almighty.you', 'User'); $env:ALMIGHTY3D_SITE = 'https://almighty.you'
           node tests/live.mjs installer said https://almighty.you; $live = $LASTEXITCODE
-          node tests/picture-files.mjs picture-files; Copy-Item live-models/duck.glb picture-files; Remove-Item picture-files/*.3mf # Windows draws .3mf itself
+          node tests/picture-files.mjs picture-files; Copy-Item live-models/duck.glb picture-files
+          # Windows draws .3mf itself until somebody chooses another app for it, as here.
+          New-Item HKCU:\Software\Classes\.3mf -Force -ErrorAction Ignore | Out-Null; Set-ItemProperty HKCU:\Software\Classes\.3mf '(default)' Almighty3D.models
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/pictures.ps1 "$PWD\picture-files" said\pictures -Ordinary | Tee-Object -Variable drawn
           $p = Start-Process $entry.UninstallString.Trim('"') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait; Start-Sleep 4
           $left = @(@('HKCU:\Software\Almighty 3D Viewer', 'HKCU:\Software\Classes\Almighty3D.models', 'HKCU:\Software\Classes\CLSID\{8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E}', 'HKCU:\Software\Classes\.glb\OpenWithProgids', 'HKCU:\Software\Classes\SystemFileAssociations\.glb\ShellEx\{e357fccd-a995-4576-b01f-234630154e96}', "$env:LOCALAPPDATA\Programs\Almighty 3D Viewer\Almighty3D.exe") | Where-Object { Test-Path $_ })
