@@ -21,10 +21,8 @@ Fox avatar.vrm|samples/avatars/fox.vrm
 Orc miniature.3mf|samples/miniatures/orc-32mm.3mf
 Teapot.glb|models/teapot.glb
 L
-for f in "$HERE"/picture-files/*.{glb,3mf,off,gcode,fcstd,blend} "$MODELS"/*; do
-  n="$(basename "$f")"; kind="$(mdls -raw -name kMDItemContentType "$f" 2>/dev/null)"; ( qlmanage -t -s 256 -o "$OUT/pictures" "$f" > "$OUT/ql.txt" 2>&1 & p=$!; for i in $(seq 40); do kill -0 $p 2>/dev/null || exit; sleep 0.5; done; kill $p )
-  [ -s "$OUT/pictures/$n.png" ] && say PASS "picture of $n ($kind)" || say FAIL "picture of $n ($kind): $(tail -1 "$OUT/ql.txt")"
-done
+# The pictures as Finder asks for them, all at once (qlmanage -t asks for no extension's picture on a machine without a person).
+swiftc -O "$HERE/tests/pictures.swift" -o "$OUT/pictures-of" && "$OUT/pictures-of" "$OUT/pictures" "$HERE"/picture-files/*.{glb,3mf,off,gcode,fcstd,blend} "$MODELS"/* || FAILED=1; rm -f "$OUT/pictures-of"
 
 run() { # file, folder, site
   mkdir -p "$2"; open -n -a "$APP" --env ALMIGHTY3D_SITE="$3" --env ALMIGHTY3D_TEST="$2" --env ALMIGHTY3D_SAVE="$2" "$1"
@@ -49,8 +47,10 @@ if [ -n "$SITE" ]; then for f in "$MODELS/Orc cook.fbx" "$MODELS/Knight.glb"; do
 done; fi
 
 # As a person sees it: a folder in Finder, then the space bar on a model.
-osascript -e 'tell application "Finder"' -e "open (POSIX file \"$MODELS\")" -e 'set the bounds of front window to {60, 60, 1240, 800}' -e 'set current view of front window to icon view' -e 'set icon size of icon view options of front window to 192' -e 'set arrangement of icon view options of front window to arranged by name' -e 'activate' -e 'end tell' 2>&1 | tail -1
-sleep 12; screencapture -x "$OUT/finder.png"
-for n in "Orc cook.fbx" "Fox avatar.vrm" "Orc miniature.3mf"; do qlmanage -p "$MODELS/$n" > /dev/null 2>&1 & q=$!; sleep 7; screencapture -x "$OUT/space-$n.png"; kill $q; done
-log show --last 6m --predicate 'process == "Preview" OR process == "Pictures"' --style compact 2>/dev/null | grep -iE "error|fault|exception" | tail -8 | cut -c1-220
+osascript -e 'tell application "Finder"' -e "open (POSIX file \"$MODELS\")" -e 'set the bounds of front window to {60, 60, 1240, 800}' -e 'set current view of front window to icon view' -e 'set o to icon view options of front window' -e 'set icon size of o to 160' -e 'set arrangement of o to arranged by name' -e 'activate' -e 'end tell' 2>&1 | tail -1
+sleep 6; screencapture -x "$OUT/finder.png"
+for n in "Orc cook.fbx" "Fox avatar.vrm" "Orc miniature.3mf"; do
+  osascript -e 'tell application "Finder"' -e 'activate' -e "select (POSIX file \"$MODELS/$n\" as alias)" -e 'end tell' -e 'delay 1' -e 'tell application "System Events" to keystroke space' 2>&1 | tail -1
+  sleep 7; screencapture -x "$OUT/space-$n.png"; osascript -e 'tell application "System Events" to keystroke space' > /dev/null 2>&1; sleep 1
+done
 exit $FAILED

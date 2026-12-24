@@ -6,3 +6,4 @@
 *.glb binary
 *.stl binary
 *.bin binary
+*.icns binary
