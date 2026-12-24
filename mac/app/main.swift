@@ -72,7 +72,12 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
         if type == "ready", files.count == 1, let folder = Companions.asksFor(files[0]) {
             let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.directoryURL = folder; panel.prompt = "Allow"
             panel.message = "\(files[0].lastPathComponent) keeps parts of itself in files beside it, such as its textures. Choose its folder to open them with it."
-            return panel.beginSheetModal(for: window!) { [weak self] _ in self?.give() }
+            // The folder is this app's from the moment the panel's answer is read, and not before.
+            return panel.beginSheetModal(for: window!) { [weak self] answer in
+                let lent = answer == .OK ? panel.url : nil; _ = lent?.startAccessingSecurityScopedResource()
+                if testing != nil { Test.say("LENT folder \(lent?.path ?? "none")") }
+                self?.give()
+            }
         }
         #endif
         if type == "ready", !files.isEmpty { give() }
