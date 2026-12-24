@@ -22,5 +22,5 @@ run box "$M/box/box.gltf" 60 "" 12; stop box
 grep -q '"state":"ready"' "$OUT/box.txt" && say PASS "box.gltf: the folder is asked for, and the model stands" || say FAIL "box.gltf"
 SAVE="(async () => { const by = (w) => [...document.querySelectorAll('button')].find((b) => b.innerText.trim().startsWith(w)); by('Save as').click(); const until = async (w) => { for (let i = 0; i < 60; i++) { const b = by(w); if (b && !b.disabled) return b; await new Promise((r) => setTimeout(r, 500)); } }; (await until('Convert to'))?.click(); (await until('Download FBX'))?.click(); })()"
 run orc "$M/Orc cook.fbx" 80 "${SAVE//Download FBX/Download GLB}"; sleep 14; screencapture -x "$OUT/orc-asks.png"; key 'keystroke return'; stop orc 5; ls -la "$M"
-ls "$M" | grep -q "orc-cook.*\|Orc cook.glb" && say PASS "Orc cook: saved where the person says" || say FAIL "Orc cook: saving"
+ls "$M" | grep -qi "orc.cook.glb" && say PASS "Orc cook: saved where the person says" || say FAIL "Orc cook: saving"
 exit $FAILED

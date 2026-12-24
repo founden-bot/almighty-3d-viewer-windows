@@ -80,7 +80,11 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
     private func give() {
         let files = self.files
         DispatchQueue.global(qos: .userInitiated).async {
-            let all = files.map { Companion(url: $0, relative: $0.lastPathComponent) } + (files.count == 1 ? Companions.of(files[0]) : [])
+            var beside = files.count == 1 ? Companions.of(files[0]) : []
+            #if STORE
+            beside = Lent.copies(of: beside)
+            #endif
+            let all = files.map { Companion(url: $0, relative: $0.lastPathComponent) } + beside
             DispatchQueue.main.async { self.hand(all, models: files.count) }
         }
     }
@@ -162,6 +166,23 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
     @objc func reloadPage(_ sender: Any?) { pageUp ? _ = view.reload() : start() }
 }
 
+#if STORE
+/// The folder a person allows is lent to this app and not to the web page's own process, which can read what the app itself keeps:
+/// so what lies beside a model is handed over as copies (made in no time on the same disk), gone at the next start.
+enum Lent {
+    private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("beside")
+    static func clear() { try? FileManager.default.removeItem(at: folder) }
+    static func copies(of beside: [Companion]) -> [Companion] {
+        let here = folder.appendingPathComponent(UUID().uuidString)
+        return beside.enumerated().compactMap { at, one in
+            let own = here.appendingPathComponent("\(at)"), copy = own.appendingPathComponent(one.url.lastPathComponent)
+            try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+            return (try? FileManager.default.copyItem(at: one.url, to: copy)) == nil ? nil : Companion(url: copy, relative: one.relative)
+        }
+    }
+}
+#endif
+
 /// WebKit holds a message handler for good: this one lets the window go.
 private final class Weak: NSObject, WKScriptMessageHandler {
     weak var to: ViewerWindow?
@@ -209,7 +230,7 @@ enum Test {
     func applicationWillFinishLaunching(_ notification: Notification) { NSApp.mainMenu = menu() }
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if STORE
-        shop.begin()
+        shop.begin(); Lent.clear()
         #endif
         // A file opened with the app has made its window by now.
         DispatchQueue.main.async { if self.windows.isEmpty { self.show(ViewerWindow(files: [])) } }
