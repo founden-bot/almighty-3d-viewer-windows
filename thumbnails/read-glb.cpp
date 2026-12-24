@@ -70,7 +70,7 @@ struct Reader {
     const Json& a = g["accessors"][accessor]; const draco::PointAttribute* p = id.at() >= 0 ? u.mesh->GetAttributeByUniqueId((uint32_t)id.at()) : nullptr; if (!p || !a) return false;
     int parts = a["type"].text == "VEC2" ? 2 : a["type"].text == "VEC3" ? 3 : 4, type = a["componentType"].at(); auto& o = u.values[slot]; o.assign(u.points * parts, 0.f);
     float unit = a["normalized"].yes() && !p->normalized() ? (type == 5121 ? 1 / 255.f : type == 5123 ? 1 / 65535.f : type == 5122 ? 1 / 32767.f : type == 5120 ? 1 / 127.f : 1.f) : 1.f;
-    for (draco::PointIndex i(0); i < u.points; ++i) { auto k = p->mapped_index(i); if (k.value() >= p->size() || !p->ConvertValue<float>(k, (int8_t)parts, &o[(size_t)i.value() * parts])) return false; }
+    for (draco::PointIndex i(0); i < u.mesh->num_points(); ++i) { auto k = p->mapped_index(i); if (k.value() >= p->size() || !p->ConvertValue<float>(k, (int8_t)parts, &o[(size_t)i.value() * parts])) return false; }
     if (unit != 1.f) for (auto& x : o) x *= unit;
     v.at = (const uint8_t*)o.data(); v.count = u.points; v.stride = (size_t)parts * 4; v.type = 5126; v.parts = parts; v.unit = false; return true;
   }
