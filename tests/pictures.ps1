@@ -1,25 +1,7 @@
 # pictures.ps1 <folder> <out folder>: asks Windows for the picture of every file in a folder, the way File Explorer does, and
-# saves what it gives. A file without a picture gives only its icon, which counts as none here. -Ordinary asks with the rights of
-# somebody who is no administrator: Windows leaves out what is installed for one person when an administrator's program asks.
-param([string]$Folder, [string]$Out, [switch]$Ordinary)
+# saves what it gives. A file without a picture gives only its icon, which counts as none here.
+param([string]$Folder, [string]$Out)
 $ErrorActionPreference = 'Stop'
-if ($Ordinary) {
-  Add-Type -TypeDefinition @'
-using System; using System.ComponentModel; using System.Runtime.InteropServices;
-public static class Rights {
-  [StructLayout(LayoutKind.Sequential)] struct Label { public IntPtr id; public int attributes; }
-  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSid(string text, out IntPtr id);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int kind, ref Label label, int size);
-  public static string Lower() {
-    IntPtr token, id; if (!OpenProcessToken(GetCurrentProcess(), 0x88, out token) || !ConvertStringSidToSid("S-1-16-8192", out id)) return new Win32Exception().Message;
-    var label = new Label { id = id, attributes = 0x20 };
-    return SetTokenInformation(token, 25, ref label, Marshal.SizeOf(typeof(Label)) + 12) ? "asking as an ordinary person" : new Win32Exception().Message;
-  }
-}
-'@
-}
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
 public static class Shell {
@@ -48,8 +30,6 @@ public static class Shell {
 }
 '@
 New-Item $Out -ItemType Directory -Force | Out-Null
-# Only now: compiling the two above needs the rights this gives up.
-if ($Ordinary) { [Rights]::Lower() }
 Get-ChildItem $Folder -File | Where-Object Extension -notin '.mtl', '.png', '.bin', '.jpg' | ForEach-Object {
   $t = [Diagnostics.Stopwatch]::StartNew(); $said = [Shell]::Save($_.FullName, (Join-Path (Resolve-Path $Out) "$($_.Name).png")); "$(if ($said -match 'drawn [1-9]') { 'PASS' } else { 'FAIL' })  picture of $($_.Name): $said in $($t.ElapsedMilliseconds) ms"
 }
