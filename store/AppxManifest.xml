@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Microsoft Store edition. scripts/store-package.ps1 fills in the {…} parts; the name, identity and publisher are the
+     ones Partner Center gives the product (store/product.json). Every file type here opens in the viewer at almighty.you/open. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap3 rescap">
+  <Identity Name="{identity}" Publisher="{publisher}" Version="{version}.0" ProcessorArchitecture="neutral" />
+  <Properties>
+    <DisplayName>{name}</DisplayName>
+    <PublisherDisplayName>{company}</PublisherDisplayName>
+    <Description>Opens 3D files with a double click and converts them.</Description>
+    <Logo>images\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="Almighty3D.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="{name}" Description="Opens 3D files with a double click and converts them." BackgroundColor="transparent" Square150x150Logo="images\Square150x150Logo.png" Square44x44Logo="images\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="images\Wide310x150Logo.png" Square310x310Logo="images\Square310x310Logo.png" Square71x71Logo="images\Square71x71Logo.png" ShortName="3D Viewer" />
+        <uap:SplashScreen Image="images\SplashScreen.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="models" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>3D model</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.glb</uap:FileType>
+              <uap:FileType>.gltf</uap:FileType>
+              <uap:FileType>.fbx</uap:FileType>
+              <uap:FileType>.obj</uap:FileType>
+              <uap:FileType>.stl</uap:FileType>
+              <uap:FileType>.3mf</uap:FileType>
+              <uap:FileType>.ply</uap:FileType>
+              <uap:FileType>.dae</uap:FileType>
+              <uap:FileType>.zae</uap:FileType>
+              <uap:FileType>.3ds</uap:FileType>
+              <uap:FileType>.usdz</uap:FileType>
+              <uap:FileType>.usd</uap:FileType>
+              <uap:FileType>.usda</uap:FileType>
+              <uap:FileType>.usdc</uap:FileType>
+              <uap:FileType>.vrm</uap:FileType>
+              <uap:FileType>.amf</uap:FileType>
+              <uap:FileType>.off</uap:FileType>
+              <uap:FileType>.wrl</uap:FileType>
+              <uap:FileType>.wrz</uap:FileType>
+              <uap:FileType>.x3d</uap:FileType>
+              <uap:FileType>.x3dv</uap:FileType>
+              <uap:FileType>.vox</uap:FileType>
+              <uap:FileType>.splat</uap:FileType>
+              <uap:FileType>.spz</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="cad" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>CAD model</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.step</uap:FileType>
+              <uap:FileType>.stp</uap:FileType>
+              <uap:FileType>.iges</uap:FileType>
+              <uap:FileType>.igs</uap:FileType>
+              <uap:FileType>.brep</uap:FileType>
+              <uap:FileType>.brp</uap:FileType>
+              <uap:FileType>.3dm</uap:FileType>
+              <uap:FileType>.fcstd</uap:FileType>
+              <uap:FileType>.ifc</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="scenes" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>3D scene</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.blend</uap:FileType>
+              <uap:FileType>.ma</uap:FileType>
+              <uap:FileType>.mb</uap:FileType>
+              <uap:FileType>.max</uap:FileType>
+              <uap:FileType>.c4d</uap:FileType>
+              <uap:FileType>.abc</uap:FileType>
+              <uap:FileType>.lwo</uap:FileType>
+              <uap:FileType>.lws</uap:FileType>
+              <uap:FileType>.ase</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="game" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Game model</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.mdl</uap:FileType>
+              <uap:FileType>.smd</uap:FileType>
+              <uap:FileType>.nif</uap:FileType>
+              <uap:FileType>.dff</uap:FileType>
+              <uap:FileType>.ydr</uap:FileType>
+              <uap:FileType>.ydd</uap:FileType>
+              <uap:FileType>.yft</uap:FileType>
+              <uap:FileType>.psk</uap:FileType>
+              <uap:FileType>.pskx</uap:FileType>
+              <uap:FileType>.pmx</uap:FileType>
+              <uap:FileType>.pmd</uap:FileType>
+              <uap:FileType>.b3d</uap:FileType>
+              <uap:FileType>.ms3d</uap:FileType>
+              <uap:FileType>.md2</uap:FileType>
+              <uap:FileType>.md3</uap:FileType>
+              <uap:FileType>.md5mesh</uap:FileType>
+              <uap:FileType>.xps</uap:FileType>
+              <uap:FileType>.bsp</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="motion" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>3D animation</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.bvh</uap:FileType>
+              <uap:FileType>.vrma</uap:FileType>
+              <uap:FileType>.vmd</uap:FileType>
+              <uap:FileType>.psa</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="print" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Sliced 3D print</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.gcode</uap:FileType>
+              <uap:FileType>.bgcode</uap:FileType>
+              <uap:FileType>.gco</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="builds" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Minecraft build</uap:DisplayName>
+            <uap:Logo>images\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.schem</uap:FileType>
+              <uap:FileType>.schematic</uap:FileType>
+              <uap:FileType>.litematic</uap:FileType>
+              <uap:FileType>.mcstructure</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="almighty3d"><uap:DisplayName>Almighty 3D Viewer</uap:DisplayName></uap:Protocol>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

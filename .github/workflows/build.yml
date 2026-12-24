@@ -1,0 +1,86 @@
+name: build
+# Builds the app and its Store package, installs that package on Windows Server (x64) and Windows 11 (Arm64), and has it open
+# real files there. Everything lands on the prerelease named after the run.
+on:
+  workflow_dispatch:
+    inputs:
+      site: { description: "The viewer to test against (empty: the hand-over alone)", default: "" }
+      os: { description: "Which machines", default: '["windows-2025", "windows-11-arm"]' }
+      certify: { description: "Run Microsoft's certification kit", type: boolean, default: true }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: build-${{ github.run_number }}
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          $v = (Get-Content VERSION).Trim(); "V=$v" >> $env:GITHUB_ENV
+          dotnet build src/Almighty3D.csproj -c Release -p:Version=$v -o out/app --nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item out/app/*.xml, out/app/*Wpf* -ErrorAction Ignore
+          Get-ChildItem out/app -Recurse -File | Select-Object @{n='File';e={Resolve-Path $_.FullName -Relative}}, Length
+      - name: Store package
+        shell: powershell
+        run: scripts/store-package.ps1 $env:V
+      - shell: bash
+        run: |
+          (cd out && 7z a -bso0 store-test.zip ./store/test.msix ./store/test.cer)
+          bash scripts/release.sh out/store/Almighty-3D-Viewer-*.msix out/store-test.zip
+  live:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: "${{ fromJSON(inputs.os) }}" } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: gh release download "$TAG" -p store-test.zip
+      - name: Installed package opens files
+        shell: pwsh
+        run: |
+          7z x -bso0 store-test.zip -ostore-test
+          Import-Certificate store-test/store/test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          powershell -NoProfile -Command "Add-AppxPackage store-test/store/test.msix; Get-AppxPackage *Almighty3DViewer* | Format-List Name, Version, Architecture, PackageFamilyName, Status"
+          $family = powershell -NoProfile -Command "(Get-AppxPackage *Almighty3DViewer*).PackageFamilyName"
+          Copy-Item tests/models models -Recurse; New-Item live-models, saved -ItemType Directory -Force | Out-Null
+          $site = '${{ inputs.site }}'
+          if ($site) { foreach ($f in 'duck.glb','knight.glb') { Invoke-WebRequest "$site/models/$f" -OutFile "live-models/$f" -ErrorAction Continue }; Copy-Item tests/models/crate*, tests/models/part.stl live-models }
+          $set = @{ ALMIGHTY3D_SITE = $(if ($site) { $site } else { 'http://localhost:8123' }); ALMIGHTY3D_SAVE = "$PWD\saved"; WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333 --remote-allow-origins=* --enable-unsafe-swiftshader' }
+          foreach ($k in $set.Keys) { [Environment]::SetEnvironmentVariable($k, $set[$k], 'User'); Set-Item "env:$k" $set[$k] }
+          New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" -Force | Out-Null; Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" DisablePrivacyExperience 1 -Type DWord
+          Stop-Process -Name explorer -Force -ErrorAction Ignore; Start-Sleep 5
+          foreach ($i in 1..3) { Stop-Process -Name msedge, WWAHost, UserOOBEBroker, OneDrive, OneDriveSetup, ServerManager -Force -ErrorAction Ignore; Start-Sleep 1 }
+          $p = Start-Process node -ArgumentList 'tests/live.mjs',"$family!App",'said',$(if ($site) { $site } else { '""' }) -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); 'took too long'; exit 1 }
+          exit $p.ExitCode
+      - if: always()
+        shell: bash
+        run: |
+          mkdir -p said && mv said "said-${{ matrix.os }}" && 7z a -bso0 "said-${{ matrix.os }}.zip" "said-${{ matrix.os }}"
+          gh release upload "$TAG" "said-${{ matrix.os }}.zip" --clobber
+  certify:
+    if: inputs.certify
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - shell: bash
+        run: gh release download "$TAG" -p store-test.zip
+      - shell: pwsh
+        run: |
+          7z x -bso0 store-test.zip
+          Import-Certificate store/test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Import-Certificate store/test.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $kit = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
+          & $kit reset | Out-Null
+          & $kit test -appxpackagepath "$PWD\store\test.msix" -reportoutputpath "$PWD\certification.xml" | Select-Object -Last 3
+          $r = [xml](Get-Content certification.xml -Raw)
+          "OVERALL $($r.REPORT.OVERALL_RESULT)"
+          $r.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)`t$($_.NAME)`t$($_.OPTIONAL)"; if ($_.RESULT.InnerText -ne 'PASS') { $_.SelectNodes('MESSAGES/MESSAGE') | ForEach-Object { "        $($_.TEXT)" } } }

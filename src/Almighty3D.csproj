@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 and WebView2 are part of Windows 11 and of an up-to-date Windows 10, so the app is about a
+       megabyte and one build runs on x64 and Arm64. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Almighty3D</AssemblyName>
+    <RootNamespace>Almighty3D</RootNamespace>
+    <Version>1.0.0</Version>
+    <Company>O-mega Enterprise, Inc.</Company>
+    <Product>Almighty 3D Viewer</Product>
+    <AssemblyTitle>Almighty 3D Viewer</AssemblyTitle>
+    <Copyright>O-mega Enterprise, Inc.</Copyright>
+    <ApplicationIcon>..\store\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

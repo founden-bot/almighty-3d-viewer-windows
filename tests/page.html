@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Almighty test page</title><p id="p">waiting</p>
+<script>
+// Stands in for almighty.you/open: says it is ready, reads the files the app hands over, saves one back.
+window.result = null;
+if (window.chrome && chrome.webview) {
+  chrome.webview.addEventListener("message", async (e) => {
+    const said = e.data, files = [];
+    for (const [i, handle] of [...(e.additionalObjects || [])].entries()) {
+      const file = await handle.getFile();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      files.push({ path: said.paths[i], name: file.name, size: file.size, sum: bytes.reduce((a, b) => (a + b) % 65521, 0) });
+    }
+    window.result = { said: said.type, models: said.models, files };
+    document.title = files.length ? files[0].name + " - tested" : "nothing";
+    document.getElementById("p").textContent = JSON.stringify(window.result);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["saved by the page"])); a.download = "made here.stl"; a.click();
+  });
+  chrome.webview.postMessage({ type: "ready" });
+}
+</script>

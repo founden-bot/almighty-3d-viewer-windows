@@ -1,0 +1,7 @@
+{
+  "_doc": "What Partner Center gives the product (Product identity). name must be one of the product's reserved names. Until it is reserved, identity follows Microsoft's rule: the publisher's prefix and the name without spaces and signs.",
+  "name": "Almighty 3D Viewer",
+  "identity": "O-megaEnterprise.Almighty3DViewer",
+  "publisher": "CN=9D8F8F30-5209-4132-BD31-37C9520ADBEB",
+  "company": "O-mega Enterprise"
+}

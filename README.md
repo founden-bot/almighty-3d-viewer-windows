@@ -1,0 +1,16 @@
+# Almighty 3D Viewer for Windows
+
+Opens 3D files with a double click on Windows 10 and 11, now that Microsoft's own 3D Viewer has left the Store: GLB, glTF, FBX,
+OBJ, STL, 3MF, PLY, DAE, USDZ, STEP, IGES, Blender, 3ds Max, Maya, Cinema 4D, FreeCAD, Rhino, game models and more. It also
+converts them to GLB, FBX, OBJ, STL, 3MF, USDZ and other formats.
+
+The window is .NET Framework 4.8 with WebView2, both part of Windows. The viewer inside it is
+[almighty.you/open](https://almighty.you/open), kept on the PC after the first start. Files are read from the disk as they are
+opened and are not uploaded.
+
+- `src/ViewerWindow.cs`: the window, the hand-over of files to the viewer, and saving
+- `src/Companions.cs`: which files beside a model belong to it (a glTF's `.bin`, an OBJ's `.mtl`, the pictures it names)
+- `store/`: the Microsoft Store package
+- `.github/workflows/build.yml`: builds, installs the package on real Windows, and opens real files with it
+
+© O-mega Enterprise, Inc.
