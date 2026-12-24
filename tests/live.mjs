@@ -29,7 +29,7 @@ async function page() {
   }
   // What is on this machine instead: its screen, the app's processes and how its browser was started.
   ps("tests/screen.ps1", path.join(here, out, "no-page.png"));
-  console.log(execFileSync("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Almighty3D|msedgewebview2|explorer' } | ForEach-Object { $_.Name + ' | ' + ($_.CommandLine -replace '(.{420}).*', '$1') }; (Get-Process Almighty3D -ErrorAction Ignore).MainWindowTitle; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction Ignore | Select-Object -First 4 | ForEach-Object { $_.ProviderName + ': ' + $_.Message }"], { encoding: "utf8" }));
+  console.log(execFileSync("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Almighty3D|msedgewebview2' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.Name + ' | ' + $_.CommandLine }; (Get-Process Almighty3D -ErrorAction Ignore).MainWindowTitle; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction Ignore | Select-Object -First 4 | ForEach-Object { $_.ProviderName + ': ' + $_.Message }"], { encoding: "utf8" }));
   throw new Error("the app's page never showed");
 }
 const end = async () => { try { execFileSync("taskkill", ["/IM", "Almighty3D.exe", "/F", "/T"], { stdio: "ignore" }); } catch {} await wait(1500); };

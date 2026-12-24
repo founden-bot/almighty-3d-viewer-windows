@@ -51,7 +51,7 @@ namespace Almighty3D
             try
             {
                 Directory.CreateDirectory(Home);
-                var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Home, "Browser"), new CoreWebView2EnvironmentOptions { AllowSingleSignOnUsingOSPrimaryAccount = false });
+                var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Home, "Browser"), new CoreWebView2EnvironmentOptions(Environment.GetEnvironmentVariable("ALMIGHTY3D_BROWSER")) { AllowSingleSignOnUsingOSPrimaryAccount = false });
                 await view.EnsureCoreWebView2Async(environment);
             }
             catch (WebView2RuntimeNotFoundException)

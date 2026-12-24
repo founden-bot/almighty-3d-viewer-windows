@@ -52,7 +52,7 @@ jobs:
           Copy-Item tests/models models -Recurse; New-Item live-models, saved -ItemType Directory -Force | Out-Null
           $site = '${{ inputs.site }}'
           if ($site) { foreach ($f in 'duck.glb','knight.glb') { Invoke-WebRequest "$site/models/$f" -OutFile "live-models/$f" -ErrorAction Continue }; Copy-Item tests/models/crate*, tests/models/part.stl live-models }
-          $set = @{ ALMIGHTY3D_SITE = $(if ($site) { $site } else { 'http://localhost:8123' }); ALMIGHTY3D_SAVE = "$PWD\saved"; WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333 --remote-allow-origins=* --enable-unsafe-swiftshader' }
+          $set = @{ ALMIGHTY3D_SITE = $(if ($site) { $site } else { 'http://localhost:8123' }); ALMIGHTY3D_SAVE = "$PWD\saved"; ALMIGHTY3D_BROWSER = '--remote-debugging-port=9333 --remote-allow-origins=* --enable-unsafe-swiftshader' }
           foreach ($k in $set.Keys) { [Environment]::SetEnvironmentVariable($k, $set[$k], 'User'); Set-Item "env:$k" $set[$k] }
           New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" -Force | Out-Null; Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" DisablePrivacyExperience 1 -Type DWord
           Stop-Process -Name explorer -Force -ErrorAction Ignore; Start-Sleep 5
