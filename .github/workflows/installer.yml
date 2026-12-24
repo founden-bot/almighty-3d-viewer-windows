@@ -1,0 +1,69 @@
+name: installer
+# Builds the installer for Windows without the Store, installs it the way winget does, has the installed app open real files,
+# and takes it off again. Everything lands on the prerelease named after the run.
+on:
+  workflow_dispatch:
+    inputs:
+      os: { description: "Which machines", default: '["windows-2025", "windows-11-arm"]' }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: installer-${{ github.run_number }}
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          $v = (Get-Content VERSION).Trim(); "V=$v" >> $env:GITHUB_ENV
+          dotnet build src/Almighty3D.csproj -c Release -p:Version=$v -o out/app --nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item out/app/*.xml, out/app/*Wpf* -ErrorAction Ignore
+      - shell: cmd
+        run: |
+          call thumbnails\build.cmd x64 || exit /b 1
+          call thumbnails\build.cmd arm64 || exit /b 1
+          call thumbnails\build.cmd x86 || exit /b 1
+      - shell: powershell
+        run: scripts/installer.ps1 $env:V
+      - shell: bash
+        run: bash scripts/release.sh out/installer/Almighty-3D-Viewer-Setup.exe
+  test:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: "${{ fromJSON(inputs.os) }}" } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: gh release download "$TAG" -p '*.exe'
+      - name: Installed app opens files
+        shell: pwsh
+        run: |
+          $p = Start-Process ./Almighty-3D-Viewer-Setup.exe -ArgumentList '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          "installer said $($p.ExitCode)"; if ($p.ExitCode) { exit 1 }
+          $entry = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -like 'Almighty*'
+          $entry | Format-List PSChildName, DisplayName, DisplayVersion, Publisher, InstallLocation, QuietUninstallString
+          Copy-Item tests/models models -Recurse; New-Item saved, said -ItemType Directory -Force | Out-Null
+          $set = @{ ALMIGHTY3D_SITE = 'http://localhost:8123'; ALMIGHTY3D_SAVE = "$PWD\saved"; ALMIGHTY3D_BROWSER = '--remote-debugging-port=9333 --remote-allow-origins=* --enable-unsafe-swiftshader' }
+          foreach ($k in $set.Keys) { [Environment]::SetEnvironmentVariable($k, $set[$k], 'User'); Set-Item "env:$k" $set[$k] }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/desktop.ps1 1920 1080
+          node tests/live.mjs installer said ""; $handed = $LASTEXITCODE
+          New-Item live-models -ItemType Directory -Force | Out-Null; Copy-Item tests/models/crate*, tests/models/part.stl live-models
+          Invoke-WebRequest https://almighty.you/models/duck.glb -OutFile live-models/duck.glb
+          [Environment]::SetEnvironmentVariable('ALMIGHTY3D_SITE', 'https://almighty.you', 'User'); $env:ALMIGHTY3D_SITE = 'https://almighty.you'
+          node tests/live.mjs installer said https://almighty.you; $live = $LASTEXITCODE
+          node tests/picture-files.mjs picture-files; Copy-Item live-models/duck.glb picture-files
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/pictures.ps1 "$PWD\picture-files" said\pictures | Tee-Object -Variable drawn
+          $p = Start-Process $entry.UninstallString.Trim('"') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait; Start-Sleep 4
+          $left = @(@('HKCU:\Software\Almighty 3D Viewer', 'HKCU:\Software\Classes\Almighty3D.models', 'HKCU:\Software\Classes\CLSID\{8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E}', 'HKCU:\Software\Classes\.glb\OpenWithProgids', 'HKCU:\Software\Classes\SystemFileAssociations\.glb\ShellEx\{e357fccd-a995-4576-b01f-234630154e96}', "$env:LOCALAPPDATA\Programs\Almighty 3D Viewer\Almighty3D.exe") | Where-Object { Test-Path $_ })
+          "$(if ($left) { 'FAIL' } else { 'PASS' })  taken off again: $(if ($left) { $left -join ', ' } else { 'nothing left' })"
+          if ($handed -or $live -or $left -or ($drawn -match '^FAIL') -or -not ($drawn -match '^PASS')) { "handed $handed live $live"; exit 1 }
+      - if: always()
+        shell: bash
+        run: |
+          mkdir -p said && mv said "said-${{ matrix.os }}" && 7z a -bso0 "said-${{ matrix.os }}.zip" "said-${{ matrix.os }}"
+          gh release upload "$TAG" "said-${{ matrix.os }}.zip" --clobber

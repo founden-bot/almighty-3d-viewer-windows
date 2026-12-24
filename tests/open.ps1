@@ -1,9 +1,11 @@
 # open.ps1 <aumid> <file>: opens a file with the installed app the way Explorer does when the app is the file type's default:
-# through the class Windows registered for this package and this extension.
+# through the class registered for this extension, by Windows for the Store package or by the installer (<aumid> is then "installer").
 param([string]$Aumid, [string]$File)
-$family = $Aumid.Split('!')[0]; $package = Get-AppxPackage | Where-Object PackageFamilyName -eq $family; $extension = [IO.Path]::GetExtension($File).ToLower()
+$extension = [IO.Path]::GetExtension($File).ToLower()
+if ($Aumid -eq 'installer') { $class = (Get-ItemProperty 'HKCU:\Software\Almighty 3D Viewer\Capabilities\FileAssociations' -ErrorAction Stop).$extension } else {
+$family = $Aumid.Split('!')[0]; $package = Get-AppxPackage | Where-Object PackageFamilyName -eq $family
 $key = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages\$($package.PackageFullName)\App\Capabilities\FileAssociations"
-$class = (Get-ItemProperty $key -ErrorAction Stop).$extension
+$class = (Get-ItemProperty $key -ErrorAction Stop).$extension }
 if (-not $class) { "no class for $extension"; exit 1 }
 Add-Type -TypeDefinition @'
 using System; using System.ComponentModel; using System.Runtime.InteropServices;
