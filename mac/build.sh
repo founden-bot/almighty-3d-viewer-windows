@@ -26,7 +26,7 @@ appex() { # name, frameworks
 }
 appex Pictures Thumbnail.mm -framework QuickLookThumbnailing
 appex Preview Preview.mm -framework Cocoa -framework Quartz -framework SceneKit
-rm -f $OUT/app-arm64 $OUT/app-x86_64; for a in arm64 x86_64; do swiftc -O -target $a-apple-macos$MIN app/main.swift app/Companions.swift ${FLAGS[@]+"${FLAGS[@]}"} -module-name Almighty3D -o $OUT/app-$a & done; wait
+rm -f $OUT/app-arm64 $OUT/app-x86_64; for a in arm64 x86_64; do swiftc -O -target $a-apple-macos$MIN app/main.swift app/Companions.swift app/Rating.swift ${FLAGS[@]+"${FLAGS[@]}"} -module-name Almighty3D -o $OUT/app-$a & done; wait
 lipo -create $OUT/app-arm64 $OUT/app-x86_64 -output "$APP/Contents/MacOS/$NAME"
 [ "$1" = store ] && cp ../ios/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 cp $OUT/plists/app.plist "$APP/Contents/Info.plist"; cp AppIcon.icns ../store/licenses.txt "$APP/Contents/Resources/"; printf 'APPL????' > "$APP/Contents/PkgInfo"

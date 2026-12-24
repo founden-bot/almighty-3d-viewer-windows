@@ -42,7 +42,7 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     private lazy var shop = Shop { [weak self] said in self?.say("almightyStore", said) }
     /// Files that wait for the page, and what its next file question is answered with, without asking the person.
     private var waiting: [URL] = [], handing: [URL]?
-    private var pageUp = false, listening = false
+    private var pageUp = false, listening = false, titles: NSKeyValueObservation?
     private var choosing: (([URL]?) -> Void)?
     /// The next file the page saves stands in the person's room.
     private var forRoom = false, room: URL?
@@ -69,6 +69,9 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([view_.topAnchor.constraint(equalTo: safe.topAnchor), view_.leadingAnchor.constraint(equalTo: safe.leadingAnchor), view_.trailingAnchor.constraint(equalTo: safe.trailingAnchor), view_.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
             cover.centerXAnchor.constraint(equalTo: safe.centerXAnchor), cover.centerYAnchor.constraint(equalTo: safe.centerYAnchor), cover.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -48)])
+        titles = view_.observe(\.title) { [weak self] page, _ in
+            Rating.saw(page.title ?? "") { if let scene = self?.view.window?.windowScene, self?.presentedViewController == nil { AppStore.requestReview(in: scene) } }
+        }
         shop.begin(); start()
         if let testing, let files = settings["ALMIGHTY3D_PICTURES"] { Test.pictures(of: files.split(separator: "|").map { URL(fileURLWithPath: String($0)) }, to: testing) }
         if testing != nil, let look = settings["ALMIGHTY3D_LOOK"] { room = URL(fileURLWithPath: look); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let show = QLPreviewController(); show.dataSource = self; self.present(show, animated: false) } }

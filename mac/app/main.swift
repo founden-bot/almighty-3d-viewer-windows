@@ -1,4 +1,5 @@
 import Cocoa
+import StoreKit
 import UniformTypeIdentifiers
 import WebKit
 
@@ -47,7 +48,13 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
         view = WKWebView(frame: window.contentLayoutRect, configuration: setup)
         view.navigationDelegate = self; view.uiDelegate = self; view.allowsMagnification = false; view.allowsBackForwardNavigationGestures = false
         if testing != nil { view.isInspectable = true }
-        titleWatch = view.observe(\.title) { [weak self] view, _ in if let title = view.title, !title.isEmpty, self?.pageUp == true { self?.window?.title = title.replacingOccurrences(of: " - Almighty 3D Viewer", with: "") } }
+        titleWatch = view.observe(\.title) { [weak self] view, _ in
+            guard let title = view.title, !title.isEmpty, self?.pageUp == true else { return }
+            self?.window?.title = title.replacingOccurrences(of: " - Almighty 3D Viewer", with: "")
+            #if STORE
+            Rating.saw(title) { SKStoreReviewController.requestReview() }
+            #endif
+        }
         words.alignment = .center; words.font = .systemFont(ofSize: 14); words.textColor = .darkGray
         again.target = self; again.action = #selector(start); again.isHidden = true
         cover.orientation = .vertical; cover.spacing = 14; cover.translatesAutoresizingMaskIntoConstraints = false

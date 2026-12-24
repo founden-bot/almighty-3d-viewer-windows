@@ -22,7 +22,7 @@ appex() { # name, source, frameworks
 }
 appex Pictures Thumbnail.mm -framework QuickLookThumbnailing &
 appex Preview Preview.mm -framework UIKit -framework QuickLook -framework SceneKit &
-xcrun -sdk $SDK swiftc -O -target $TARGET App.swift Shop.swift -module-name Almighty3D -o "$APP/Almighty3D" &
+xcrun -sdk $SDK swiftc -O -target $TARGET App.swift Shop.swift ../mac/app/Rating.swift -module-name Almighty3D -o "$APP/Almighty3D" &
 wait %1; wait %2; wait %3
 xcrun actool Assets.xcassets --compile "$APP" --platform $SDK --minimum-deployment-target $MIN --app-icon AppIcon --target-device iphone --target-device ipad --output-partial-info-plist $OUT/plists/icon.plist --output-format human-readable-text > $OUT/actool.txt 2>&1 || { cat $OUT/actool.txt; exit 1; }
 python3 - "$OUT" "$APP" <<'P'
