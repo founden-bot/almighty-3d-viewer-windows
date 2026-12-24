@@ -1,6 +1,16 @@
-// GLB (and VRM, which is one): meshes, materials, base colour textures, skins in the pose the file rests in.
+// GLB (and VRM, which is one): meshes, materials, base colour textures, skins in the pose the file rests in, and meshes made
+// small with Draco or meshopt.
 #include <algorithm>
 #include <cstring>
+#include <map>
+#ifdef _MSC_VER
+#pragma warning(push, 0)
+#endif
+#include "draco/compression/decode.h"
+#include "meshoptimizer/meshoptimizer.h"
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include "json.h"
 #include "read.h"
 
@@ -8,18 +18,61 @@ namespace {
 uint32_t u32(const uint8_t* p) { uint32_t v; std::memcpy(&v, p, 4); return v; }
 
 struct Reader {
-  const Json& g; const uint8_t* bin; size_t n; Model& m; std::vector<M4> world; std::vector<uint8_t> placed; bool turned = false; float cutoffScale = 1;
+  const Json& g; const uint8_t* bin; size_t n; Model& m; std::vector<M4> world; std::vector<uint8_t> placed; bool turned = false;
+
+  std::map<int, std::vector<uint8_t>> open;  // what meshopt had packed, by its place among the views
+
+  // A view of the file, or of what meshopt had packed there.
+  bool part(int i, const uint8_t*& at, size_t& length) {
+    const Json& b = g["bufferViews"][i]; if (!b) return false;
+    const Json& p = b["extensions"]["EXT_meshopt_compression"] ? b["extensions"]["EXT_meshopt_compression"] : b["extensions"]["KHR_meshopt_compression"];
+    double from = (p ? p : b)["byteOffset"].or_(0), l = (p ? p : b)["byteLength"].or_(0); if (from < 0 || l <= 0 || from + l > (double)n || (p ? p : b)["buffer"].at() > 0) return false;
+    at = bin + (size_t)from; length = (size_t)l; if (!p) return true;
+    auto known = open.find(i);
+    if (known == open.end()) {
+      std::vector<uint8_t>& out = open[i]; int count = p["count"].at(), stride = p["byteStride"].at(); const std::string &how = p["mode"].text, &filter = p["filter"].text;
+      if (count <= 0 || stride <= 0 || stride > 256 || (double)count * stride > 1e9) return false;
+      bool ok = false; out.resize((size_t)count * stride);
+      if (how == "ATTRIBUTES") ok = stride % 4 == 0 && !meshopt_decodeVertexBuffer(out.data(), count, stride, at, length);
+      else if ((stride == 2 || stride == 4) && how == "TRIANGLES") ok = count % 3 == 0 && !meshopt_decodeIndexBuffer(out.data(), count, stride, at, length);
+      else if ((stride == 2 || stride == 4) && how == "INDICES") ok = !meshopt_decodeIndexSequence(out.data(), count, stride, at, length);
+      if (ok && filter == "OCTAHEDRAL") { if (stride == 4 || stride == 8) meshopt_decodeFilterOct(out.data(), count, stride); else ok = false; }
+      if (ok && filter == "EXPONENTIAL") meshopt_decodeFilterExp(out.data(), count, stride);
+      if (ok && filter == "QUATERNION") { if (stride == 8) meshopt_decodeFilterQuat(out.data(), count, stride); else ok = false; }
+      if (ok && filter == "COLOR") { if (stride == 4 || stride == 8) meshopt_decodeFilterColor(out.data(), count, stride); else ok = false; }
+      if (!ok) out.clear();
+      known = open.find(i);
+    }
+    at = known->second.data(); length = known->second.size(); return length > 0;
+  }
 
   struct View { const uint8_t* at = nullptr; size_t count = 0, stride = 0; int type = 0, parts = 0; bool unit = false; };
-  bool view(int accessor, View& v) const {
+  bool view(int accessor, View& v) {
     const Json& a = g["accessors"][(size_t)accessor]; if (accessor < 0 || !a || a["sparse"]) return false;
-    const Json& b = g["bufferViews"][(size_t)a["bufferView"].at()]; if (a["bufferView"].at() < 0 || !b || b["extensions"]["EXT_meshopt_compression"] || b["extensions"]["KHR_meshopt_compression"] || b["buffer"].at() > 0) return false;
+    const Json& b = g["bufferViews"][a["bufferView"].at()]; const uint8_t* start; size_t room; if (!part(a["bufferView"].at(), start, room)) return false;
     v.type = a["componentType"].at(); const std::string& t = a["type"].text; v.parts = t == "SCALAR" ? 1 : t == "VEC2" ? 2 : t == "VEC3" ? 3 : t == "VEC4" ? 4 : t == "MAT4" ? 16 : 0;
     int wide = v.type == 5120 || v.type == 5121 ? 1 : v.type == 5122 || v.type == 5123 ? 2 : v.type == 5125 || v.type == 5126 ? 4 : 0; if (!wide || !v.parts || a["count"].at() <= 0) return false;
     v.count = (size_t)a["count"].at(); v.stride = b["byteStride"].at() > 0 ? (size_t)b["byteStride"].at() : (size_t)wide * v.parts; v.unit = a["normalized"].yes();
-    double from = b["byteOffset"].or_(0) + a["byteOffset"].or_(0), length = (double)(v.count - 1) * (double)v.stride + wide * v.parts;
-    if (from < 0 || from + length > (double)n || (a["byteOffset"].or_(0) + length > b["byteLength"].or_(0) + 0.5)) return false;
-    v.at = bin + (size_t)from; return true;
+    double from = a["byteOffset"].or_(0), length = (double)(v.count - 1) * (double)v.stride + wide * v.parts;
+    if (from < 0 || from + length > (double)room) return false;
+    v.at = start + (size_t)from; return true;
+  }
+  // A primitive that Draco had packed: its attributes as plain numbers.
+  struct Unpacked { std::vector<float> values[6]; std::vector<uint32_t> index; size_t points = 0; std::unique_ptr<draco::Mesh> mesh; };
+  bool unpack(const Json& packed, Unpacked& u) {
+    const uint8_t* at; size_t length; if (!part(packed["bufferView"].at(), at, length)) return false;
+    draco::DecoderBuffer b; b.Init((const char*)at, length); draco::Decoder d; auto made = d.DecodeMeshFromBuffer(&b); if (!made.ok()) return false;
+    u.mesh = std::move(made).value(); u.points = u.mesh->num_points(); if (!u.points || u.mesh->num_faces() > MOST_TRIANGLES) return false;
+    u.index.reserve((size_t)u.mesh->num_faces() * 3); for (draco::FaceIndex f(0); f < u.mesh->num_faces(); ++f) for (int k = 0; k < 3; k++) u.index.push_back(u.mesh->face(f)[k].value());
+    return true;
+  }
+  bool unpacked(Unpacked& u, int slot, const Json& id, int accessor, View& v) {
+    const Json& a = g["accessors"][accessor]; const draco::PointAttribute* p = id.at() >= 0 ? u.mesh->GetAttributeByUniqueId((uint32_t)id.at()) : nullptr; if (!p || !a) return false;
+    int parts = a["type"].text == "VEC2" ? 2 : a["type"].text == "VEC3" ? 3 : 4, type = a["componentType"].at(); auto& o = u.values[slot]; o.assign(u.points * parts, 0.f);
+    float unit = a["normalized"].yes() && !p->normalized() ? (type == 5121 ? 1 / 255.f : type == 5123 ? 1 / 65535.f : type == 5122 ? 1 / 32767.f : type == 5120 ? 1 / 127.f : 1.f) : 1.f;
+    for (draco::PointIndex i(0); i < u.points; ++i) { auto k = p->mapped_index(i); if (k.value() >= p->size() || !p->ConvertValue<float>(k, (int8_t)parts, &o[(size_t)i.value() * parts])) return false; }
+    if (unit != 1.f) for (auto& x : o) x *= unit;
+    v.at = (const uint8_t*)o.data(); v.count = u.points; v.stride = (size_t)parts * 4; v.type = 5126; v.parts = parts; v.unit = false; return true;
   }
   static float one(const View& v, size_t i, int k) {
     const uint8_t* p = v.at + i * v.stride;
@@ -55,8 +108,7 @@ struct Reader {
     int s = t["source"].at(); if (s < 0) s = t["extensions"]["EXT_texture_webp"]["source"].at();
     if (s < 0 || (size_t)s >= known.size()) return -1;
     if (known[s] != -2) return known[s];
-    known[s] = -1; const Json& b = g["bufferViews"][(size_t)g["images"][(size_t)s]["bufferView"].at()]; double from = b["byteOffset"].or_(0), length = b["byteLength"].or_(0);
-    Picture p; if (g["images"][(size_t)s]["bufferView"].at() < 0 || from < 0 || length <= 0 || from + length > (double)n || !decodeImage(bin + (size_t)from, (size_t)length, p)) return -1;
+    known[s] = -1; const uint8_t* at; size_t length; Picture p; if (!part(g["images"][s]["bufferView"].at(), at, length) || !decodeImage(at, length, p)) return -1;
     m.textures.push_back(std::move(p)); return known[s] = (int)m.textures.size() - 1;
   }
   bool mesh(const Json& node, int at) {
@@ -68,12 +120,15 @@ struct Reader {
     }
     for (size_t p = 0; p < ps.size(); p++) {
       const Json& prim = ps[p]; const Json& a = prim["attributes"]; int mode = prim["mode"] ? prim["mode"].at() : 4; if (mode < 4 || mode > 6) continue;
-      if (prim["extensions"]["KHR_draco_mesh_compression"]) return false;
-      View pos, nor, uv, col, joints, weights, ix; if (!view(a["POSITION"].at(), pos) || pos.parts != 3) return false;
+      Unpacked u; const Json& packed = prim["extensions"]["KHR_draco_mesh_compression"]; if (packed && !unpack(packed, u)) return false;
+      auto read = [&](int slot, const char* name, View& v) { return packed ? unpacked(u, slot, packed["attributes"][name], a[name].at(), v) : view(a[name].at(), v); };
+      View pos, nor, uv, col, joints, weights, ix; if (!read(0, "POSITION", pos) || pos.parts != 3) return false;
       int mat = prim["material"].at(); const Json& tex = g["materials"][(size_t)mat]["pbrMetallicRoughness"]["baseColorTexture"]; int set = tex["texCoord"].at() == 1 ? 1 : 0; const Json& move = tex["extensions"]["KHR_texture_transform"];
-      bool hn = view(a["NORMAL"].at(), nor) && nor.parts == 3 && nor.count >= pos.count, hu = view(a[set ? "TEXCOORD_1" : "TEXCOORD_0"].at(), uv) && uv.parts == 2 && uv.count >= pos.count, hc = view(a["COLOR_0"].at(), col) && col.parts >= 3 && col.count >= pos.count;
-      bool hs = !bones.empty() && view(a["JOINTS_0"].at(), joints) && view(a["WEIGHTS_0"].at(), weights) && joints.parts == 4 && weights.parts == 4 && joints.count >= pos.count && weights.count >= pos.count;
-      bool hi = (bool)prim["indices"]; if (hi && (!view(prim["indices"].at(), ix) || ix.parts != 1)) return false;
+      bool hn = read(1, "NORMAL", nor) && nor.parts == 3 && nor.count >= pos.count, hu = read(2, set ? "TEXCOORD_1" : "TEXCOORD_0", uv) && uv.parts == 2 && uv.count >= pos.count, hc = read(3, "COLOR_0", col) && col.parts >= 3 && col.count >= pos.count;
+      bool hs = !bones.empty() && read(4, "JOINTS_0", joints) && read(5, "WEIGHTS_0", weights) && joints.parts == 4 && weights.parts == 4 && joints.count >= pos.count && weights.count >= pos.count;
+      bool hi = packed || prim["indices"];
+      if (packed) { mode = 4; ix.at = (const uint8_t*)u.index.data(); ix.count = u.index.size(); ix.stride = 4; ix.type = 5125; ix.parts = 1; }
+      else if (hi && (!view(prim["indices"].at(), ix) || ix.parts != 1)) return false;
       float ou = (float)move["offset"][0].or_(0), ov = (float)move["offset"][1].or_(0), su = (float)move["scale"][0].or_(1), sv = (float)move["scale"][1].or_(1);
       size_t count = hi ? ix.count : pos.count, faces = mode == 4 ? count / 3 : count > 2 ? count - 2 : 0; if (m.triangles.size() + faces > MOST_TRIANGLES) return false;
       auto corner = [&](size_t i, Corner& c) {
@@ -107,7 +162,7 @@ bool readGlb(const uint8_t* d, size_t n, Model& m) {
   size_t js = u32(d + 12); if (u32(d + 16) != 0x4e4f534a || js > n - 20) return false;
   size_t at = 20 + ((js + 3) & ~(size_t)3); const uint8_t* bin = d; size_t length = 0; if (at + 8 <= n && u32(d + at + 4) == 0x004e4942) { bin = d + at + 8; length = std::min((size_t)u32(d + at), n - at - 8); }
   Json g; if (!JsonReader((const char*)d + 20, js).value(g)) return false;
-  Reader r{g, bin, length, m, {}, {}}; size_t nodes = g["nodes"].size(); r.world.resize(nodes); r.placed.assign(nodes, 0); r.turned = (bool)g["extensions"]["VRM"];  // a VRM 0 avatar looks the other way
+  Reader r{g, bin, length, m, {}, {}, false, {}}; size_t nodes = g["nodes"].size(); r.world.resize(nodes); r.placed.assign(nodes, 0); r.turned = (bool)g["extensions"]["VRM"];  // a VRM 0 avatar looks the other way
   int scene = g["scene"].at(); const Json& roots = g["scenes"][(size_t)std::max(0, scene)]["nodes"];
   for (size_t i = 0; i < roots.size(); i++) if (!r.walk(roots[i].at(), M4{}, 0)) return false;
   if (!roots.size()) for (size_t i = 0; i < nodes; i++) if (!r.placed[i]) r.walk((int)i, M4{}, 0);

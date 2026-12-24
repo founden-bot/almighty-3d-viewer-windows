@@ -63,10 +63,13 @@ jobs:
           New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" -Force | Out-Null; Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" DisablePrivacyExperience 1 -Type DWord
           Stop-Process -Name explorer -Force -ErrorAction Ignore; Start-Sleep 5
           foreach ($i in 1..3) { Stop-Process -Name msedge, WWAHost, UserOOBEBroker, OneDrive, OneDriveSetup, ServerManager -Force -ErrorAction Ignore; Start-Sleep 1 }
-          node tests/picture-files.mjs picture-files; foreach ($f in 'duck.glb','elephant.glb') { Invoke-WebRequest "https://almighty.you/models/$f" -OutFile "picture-files/$f" -ErrorAction Continue }
+          node tests/picture-files.mjs picture-files; Copy-Item tests/packed/* picture-files; foreach ($f in 'duck.glb','elephant.glb') { Invoke-WebRequest "https://almighty.you/models/$f" -OutFile "picture-files/$f" -ErrorAction Continue }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/pictures.ps1 "$PWD\picture-files" said\pictures | Tee-Object -Variable drawn
-          New-Item 'C:\3D models' -ItemType Directory -Force | Out-Null; foreach ($f in 'duck.glb','elephant.glb','knight.glb','teapot.glb','cactus.glb') { Invoke-WebRequest "https://almighty.you/models/$f" -OutFile "C:\3D models\$f" -ErrorAction Continue }
-          Copy-Item picture-files\ring.3mf, picture-files\binary.stl, picture-files\text.ply 'C:\3D models'
+          New-Item 'C:\3D models' -ItemType Directory -Force | Out-Null
+          $shown = @{ 'Elephant.glb' = 'models/elephant.glb'; 'Knight.glb' = 'models/knight.glb'; 'Cactus.glb' = 'models/cactus.glb'; 'Duck.glb' = 'models/duck.glb'; 'Orc cook.fbx' = 'samples/orc-cook/orc-cook.fbx'; 'Fox avatar.vrm' = 'samples/avatars/fox.vrm'; 'Orc miniature.3mf' = 'samples/miniatures/orc-32mm.3mf'; 'Sugar skull.stl' = 'samples/relief/sugar-skull-relief.stl' }
+          foreach ($f in $shown.Keys) { Invoke-WebRequest "https://almighty.you/$($shown[$f])" -OutFile "C:\3D models\$f" -ErrorAction Continue }
+          # A server shows icons alone until it is told otherwise; every other Windows shows pictures.
+          Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced IconsOnly 0; Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced HideFileExt 0; Stop-Process -Name explorer -Force -ErrorAction Ignore; Start-Sleep 4
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/explorer.ps1 'C:\3D models' "$PWD\said\explorer.png"
           $p = Start-Process node -ArgumentList 'tests/live.mjs',"$family!App",'said',$(if ($site) { $site } else { '""' }) -PassThru -NoNewWindow
           if (-not $p.WaitForExit(600000)) { $p.Kill(); 'took too long'; exit 1 }

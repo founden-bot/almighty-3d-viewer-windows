@@ -17,6 +17,9 @@ foreach ($kind in 'x64', 'arm64', 'x86') {
   Get-ChildItem "$layout/runtimes" -Directory | Where-Object Name -notin $needs | Remove-Item -Recurse -Force
   Copy-Item "out/thumbnails/$kind/Almighty3D.Thumbnails.dll" $layout
   Copy-Item store/images $layout/images -Recurse
+  # Whose work is inside: ours names Draco and meshoptimizer, WebView2's own text comes with its package.
+  $webview = Get-ChildItem "$env:USERPROFILE/.nuget/packages/microsoft.web.webview2/*/LICENSE.txt" | Select-Object -Last 1
+  [IO.File]::WriteAllText((Join-Path (Resolve-Path $layout) 'licenses.txt'), (Get-Content store/licenses.txt -Raw) + "`n--- Microsoft Edge WebView2 SDK, Microsoft ---`n`n" + (Get-Content $webview -Raw))
   $manifest = Get-Content store/AppxManifest.xml -Raw -Encoding utf8
   foreach ($part in 'name', 'identity', 'publisher', 'company') { $manifest = $manifest.Replace("{$part}", $product.$part) }
   $manifest = $manifest.Replace('{version}', $Version).Replace('{architecture}', $kind)
