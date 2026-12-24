@@ -10,6 +10,8 @@ opened and are not uploaded.
 
 - `src/ViewerWindow.cs`: the window, the hand-over of files to the viewer, and saving
 - `src/Companions.cs`: which files beside a model belong to it (a glTF's `.bin`, an OBJ's `.mtl`, the pictures it names)
+- `thumbnails/`: the pictures of 3D files in File Explorer, drawn from the file's bytes in plain C++ (GLB, VRM, FBX, OBJ, STL,
+  3MF, PLY, OFF, and the pictures that .blend, FreeCAD and G-code files carry)
 - `store/`: the Microsoft Store package
 - `.github/workflows/build.yml`: builds, installs the package on real Windows, and opens real files with it
 

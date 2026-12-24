@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Microsoft Store edition. scripts/store-package.ps1 fills in the {…} parts; the name, identity and publisher are the
      ones Partner Center gives the product (store/product.json). Every file type here opens in the viewer at almighty.you/open. -->
-<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap3 rescap">
-  <Identity Name="{identity}" Publisher="{publisher}" Version="{version}.0" ProcessorArchitecture="neutral" />
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10" xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap3 com desktop2 rescap">
+  <Identity Name="{identity}" Publisher="{publisher}" Version="{version}.0" ProcessorArchitecture="{architecture}" />
   <Properties>
     <DisplayName>{name}</DisplayName>
     <PublisherDisplayName>{company}</PublisherDisplayName>
@@ -52,6 +52,7 @@
               <uap:FileType>.splat</uap:FileType>
               <uap:FileType>.spz</uap:FileType>
             </uap:SupportedFileTypes>
+            <desktop2:ThumbnailHandler Clsid="8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E" />
           </uap3:FileTypeAssociation>
         </uap3:Extension>
         <uap3:Extension Category="windows.fileTypeAssociation">
@@ -69,6 +70,7 @@
               <uap:FileType>.fcstd</uap:FileType>
               <uap:FileType>.ifc</uap:FileType>
             </uap:SupportedFileTypes>
+            <desktop2:ThumbnailHandler Clsid="8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E" />
           </uap3:FileTypeAssociation>
         </uap3:Extension>
         <uap3:Extension Category="windows.fileTypeAssociation">
@@ -86,6 +88,7 @@
               <uap:FileType>.lws</uap:FileType>
               <uap:FileType>.ase</uap:FileType>
             </uap:SupportedFileTypes>
+            <desktop2:ThumbnailHandler Clsid="8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E" />
           </uap3:FileTypeAssociation>
         </uap3:Extension>
         <uap3:Extension Category="windows.fileTypeAssociation">
@@ -135,6 +138,7 @@
               <uap:FileType>.bgcode</uap:FileType>
               <uap:FileType>.gco</uap:FileType>
             </uap:SupportedFileTypes>
+            <desktop2:ThumbnailHandler Clsid="8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E" />
           </uap3:FileTypeAssociation>
         </uap3:Extension>
         <uap3:Extension Category="windows.fileTypeAssociation">
@@ -149,6 +153,14 @@
             </uap:SupportedFileTypes>
           </uap3:FileTypeAssociation>
         </uap3:Extension>
+        <!-- The pictures of 3D files in File Explorer (thumbnails/). -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="3D file pictures">
+              <com:Class Id="8E0C5D7A-6B1F-4C39-9A52-3D41F7B0A16E" Path="Almighty3D.Thumbnails.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="almighty3d"><uap:DisplayName>Almighty 3D Viewer</uap:DisplayName></uap:Protocol>
         </uap:Extension>

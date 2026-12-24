@@ -10,7 +10,7 @@ const ps = (script, ...args) => execFileSync("powershell", ["-NoProfile", "-Exec
 let failed = 0;
 const check = (name, ok, more = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${more ? `  ${more}` : ""}`); if (!ok) failed++; };
 
-if (!site) http.createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(fs.readFileSync("tests/page.html")); }).listen(8123);
+if (!site) http.createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(fs.readFileSync("tests/page.html")); }).listen(8123, "127.0.0.1");
 
 async function page() {
   for (let i = 0; i < 60; i++) {

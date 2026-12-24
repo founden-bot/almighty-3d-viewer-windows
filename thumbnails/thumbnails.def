@@ -1,0 +1,4 @@
+LIBRARY Almighty3D.Thumbnails
+EXPORTS
+  DllGetClassObject PRIVATE
+  DllCanUnloadNow PRIVATE

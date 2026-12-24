@@ -26,13 +26,19 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Remove-Item out/app/*.xml, out/app/*Wpf* -ErrorAction Ignore
           Get-ChildItem out/app -Recurse -File | Select-Object @{n='File';e={Resolve-Path $_.FullName -Relative}}, Length
+      - name: Pictures for File Explorer
+        shell: cmd
+        run: |
+          call thumbnails\build.cmd x64 || exit /b 1
+          call thumbnails\build.cmd arm64 || exit /b 1
+          call thumbnails\build.cmd x86 || exit /b 1
       - name: Store package
         shell: powershell
         run: scripts/store-package.ps1 $env:V
       - shell: bash
         run: |
-          (cd out && 7z a -bso0 store-test.zip store/test.msix store/test.cer)
-          bash scripts/release.sh out/store/Almighty-3D-Viewer-*.msix out/store-test.zip
+          (cd out && 7z a -bso0 store-test.zip store/test.msixbundle store/test.cer)
+          bash scripts/release.sh out/store/Almighty-3D-Viewer-*.msixbundle out/store-test.zip
   live:
     needs: build
     strategy: { fail-fast: false, matrix: { os: "${{ fromJSON(inputs.os) }}" } }
@@ -47,7 +53,7 @@ jobs:
         run: |
           7z x -bso0 store-test.zip -ostore-test
           Import-Certificate store-test/store/test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-          powershell -NoProfile -Command "Add-AppxPackage store-test/store/test.msix; Get-AppxPackage *Almighty3DViewer* | Format-List Name, Version, Architecture, PackageFamilyName, Status"
+          powershell -NoProfile -Command "Add-AppxPackage store-test/store/test.msixbundle; Get-AppxPackage *Almighty3DViewer* | Format-List Name, Version, Architecture, PackageFamilyName, Status"
           $family = powershell -NoProfile -Command "(Get-AppxPackage *Almighty3DViewer*).PackageFamilyName"
           Copy-Item tests/models models -Recurse; New-Item live-models, saved -ItemType Directory -Force | Out-Null
           $site = '${{ inputs.site }}'
@@ -57,9 +63,11 @@ jobs:
           New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" -Force | Out-Null; Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" DisablePrivacyExperience 1 -Type DWord
           Stop-Process -Name explorer -Force -ErrorAction Ignore; Start-Sleep 5
           foreach ($i in 1..3) { Stop-Process -Name msedge, WWAHost, UserOOBEBroker, OneDrive, OneDriveSetup, ServerManager -Force -ErrorAction Ignore; Start-Sleep 1 }
+          node tests/picture-files.mjs picture-files; foreach ($f in 'duck.glb','elephant.glb') { Invoke-WebRequest "https://almighty.you/models/$f" -OutFile "picture-files/$f" -ErrorAction Continue }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/pictures.ps1 "$PWD\picture-files" said\pictures | Tee-Object -Variable drawn
           $p = Start-Process node -ArgumentList 'tests/live.mjs',"$family!App",'said',$(if ($site) { $site } else { '""' }) -PassThru -NoNewWindow
           if (-not $p.WaitForExit(600000)) { $p.Kill(); 'took too long'; exit 1 }
-          exit $p.ExitCode
+          if ($p.ExitCode -or ($drawn -match '^FAIL') -or -not ($drawn -match '^PASS')) { exit 1 }
       - if: always()
         shell: bash
         run: |
@@ -80,7 +88,7 @@ jobs:
           Import-Certificate store/test.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           $kit = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
           & $kit reset | Out-Null
-          & $kit test -appxpackagepath "$PWD\store\test.msix" -reportoutputpath "$PWD\certification.xml" | Select-Object -Last 3
+          & $kit test -appxpackagepath "$PWD\store\test.msixbundle" -reportoutputpath "$PWD\certification.xml" | Select-Object -Last 3
           $r = [xml](Get-Content certification.xml -Raw)
           "OVERALL $($r.REPORT.OVERALL_RESULT)"
           $r.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)`t$($_.NAME)`t$($_.OPTIONAL)"; if ($_.RESULT.InnerText -ne 'PASS') { $_.SelectNodes('MESSAGES/MESSAGE') | ForEach-Object { "        $($_.TEXT)" } } }

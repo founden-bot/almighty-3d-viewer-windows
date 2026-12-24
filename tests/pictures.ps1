@@ -1,0 +1,29 @@
+# pictures.ps1 <folder> <out folder>: asks Windows for the picture of every file in a folder, the way File Explorer does, and
+# saves what it gives. A file without a picture gives only its icon, which counts as none here.
+param([string]$Folder, [string]$Out)
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
+public static class Shell {
+  [StructLayout(LayoutKind.Sequential)] struct Size { public int w, h; }
+  [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IFactory { [PreserveSig] int GetImage(Size size, int flags, out IntPtr bitmap); }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string path, IntPtr context, [In] ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IFactory item);
+  [DllImport("gdi32.dll")] static extern int GetObject(IntPtr bitmap, int size, out Bitmap32 about);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  [StructLayout(LayoutKind.Sequential)] struct Bitmap32 { public int type, width, height, stride; public short planes, bits; public IntPtr data; }
+  public static string Save(string file, string to) {
+    var id = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"); IFactory item; SHCreateItemFromParsingName(file, IntPtr.Zero, ref id, out item); IntPtr made;
+    int r = item.GetImage(new Size { w = 256, h = 256 }, 8, out made); if (r != 0) return "none (0x" + r.ToString("x8") + ")";
+    Bitmap32 b; GetObject(made, Marshal.SizeOf(typeof(Bitmap32)), out b); long seen = 0;
+    using (var copy = new Bitmap(b.width, b.height, PixelFormat.Format32bppPArgb)) {
+      var d = copy.LockBits(new Rectangle(0, 0, b.width, b.height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb); var row = new byte[b.width * 4];
+      for (int y = 0; y < b.height; y++) { Marshal.Copy(b.data + (b.height - 1 - y) * b.stride, row, 0, row.Length); for (int x = 3; x < row.Length; x += 4) if (row[x] > 0) seen++; Marshal.Copy(row, 0, d.Scan0 + y * d.Stride, row.Length); }
+      copy.UnlockBits(d); copy.Save(to, ImageFormat.Png);
+    }
+    DeleteObject(made); return b.width + "x" + b.height + " drawn " + (100 * seen / Math.Max(1, b.width * b.height)) + "%";
+  }
+}
+'@
+New-Item $Out -ItemType Directory -Force | Out-Null
+Get-ChildItem $Folder -File | Where-Object Extension -notin '.mtl', '.png', '.bin', '.jpg' | ForEach-Object {
+  $t = [Diagnostics.Stopwatch]::StartNew(); $said = [Shell]::Save($_.FullName, (Join-Path (Resolve-Path $Out) "$($_.Name).png")); "$(if ($said -like 'none*') { 'FAIL' } else { 'PASS' })  picture of $($_.Name): $said in $($t.ElapsedMilliseconds) ms"
+}
