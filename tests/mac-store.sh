@@ -15,7 +15,7 @@ run() { # name, file, seconds, what to do once it stands, [keys after seconds]
   [ -n "$5" ] && { sleep "$5"; screencapture -x "$OUT/$1-asks.png"; key 'keystroke return'; }
   for i in $(seq "$3"); do grep -q '"state":"\(ready\|error\)"' "$OUT/$1.txt" && break; sleep 1; done
 }
-stop() { sleep "${2:-5}"; screencapture -x "$OUT/$1.png"; pkill -f "Almighty 3D.app/Contents/MacOS"; sleep 1; tail -1 "$OUT/$1.txt" | cut -c1-500; grep SHOP "$OUT/$1.txt" | head -3 | cut -c1-200; }
+stop() { sleep "${2:-5}"; screencapture -x "$OUT/$1.png"; pkill -f "Almighty 3D.app/Contents/MacOS"; sleep 1; tail -1 "$OUT/$1.txt" | cut -c1-500; grep SHOP "$OUT/$1.txt" | head -3 | cut -c1-200; grep LENT "$OUT/$1.txt" | cut -c1-600; }
 run knight "$M/Knight.glb" 80 "[...document.querySelectorAll('button')].find((b) => b.innerText.includes('See Unlimited'))?.click()"; stop knight
 grep -q '"state":"ready"' "$OUT/knight.txt" && say PASS "Knight.glb: on the stage" || say FAIL "Knight.glb: on the stage"
 run box "$M/box/box.gltf" 60 "" 12; stop box

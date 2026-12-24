@@ -82,6 +82,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, WKNavigationDele
         DispatchQueue.global(qos: .userInitiated).async {
             var beside = files.count == 1 ? Companions.of(files[0]) : []
             #if STORE
+            if testing != nil { Test.say("LENT found \(beside.map(\.relative))") }
             beside = Lent.copies(of: beside)
             #endif
             let all = files.map { Companion(url: $0, relative: $0.lastPathComponent) } + beside
@@ -176,8 +177,18 @@ enum Lent {
         let here = folder.appendingPathComponent(UUID().uuidString)
         return beside.enumerated().compactMap { at, one in
             let own = here.appendingPathComponent("\(at)"), copy = own.appendingPathComponent(one.url.lastPathComponent)
-            try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
-            return (try? FileManager.default.copyItem(at: one.url, to: copy)) == nil ? nil : Companion(url: copy, relative: one.relative)
+            do {
+                try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+                do { try FileManager.default.copyItem(at: one.url, to: copy) } catch {
+                    if testing != nil { Test.say("LENT \(one.relative): \(error)") }
+                    try? FileManager.default.removeItem(at: copy)
+                    try Data(contentsOf: one.url).write(to: copy)
+                }
+                return Companion(url: copy, relative: one.relative)
+            } catch {
+                if testing != nil { Test.say("LENT \(one.relative), read and written: \(error)") }
+                return nil
+            }
         }
     }
 }
