@@ -1,3 +1,4 @@
+import PhotosUI
 import QuickLook
 import QuickLookThumbnailing
 import StoreKit
@@ -35,7 +36,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) { viewer.open(contexts.map(\.url)) }
 }
 
-final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, UIDocumentPickerDelegate, QLPreviewControllerDataSource {
+final class Viewer: UIViewController, UIAdaptivePresentationControllerDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, UIDocumentPickerDelegate, PHPickerViewControllerDelegate, QLPreviewControllerDataSource {
     private var view_: WKWebView!
     private let words = UILabel(), again = UIButton(configuration: .filled()), wheel = UIActivityIndicatorView(style: .medium)
     private lazy var cover = UIStackView(arrangedSubviews: [wheel, words, again])
@@ -44,6 +45,8 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     private var waiting: [URL] = [], handing: [URL]?
     private var pageUp = false, listening = false, titles: NSKeyValueObservation?
     private var choosing: (([URL]?) -> Void)?
+    /// The page's next file question is for a picture: it is answered from Photos, which shows only what the person picks.
+    private var forPicture = false
     /// The next file the page saves stands in the person's room.
     private var forRoom = false, room: URL?
     private var saving: [ObjectIdentifier: (at: URL, room: Bool)] = [:]
@@ -118,7 +121,9 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         Test.note("page says \(type)")
         switch type {
         case "ready": listening = true; hand(); shop.tell()
-        case "buy": shop.buy()
+        case "buy": shop.buy((message.body as? [String: Any])?["product"] as? String)
+        case "finish": if let purchase = (message.body as? [String: Any])?["id"] as? String { shop.made(purchase) }
+        case "picture": forPicture = true
         case "restore": shop.restore()
         case "room": forRoom = true
         default: break
@@ -128,10 +133,32 @@ final class Viewer: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     func webView(_ view: WKWebView, runOpenPanelWith asked: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
         Test.note("asks for files, answered: \(handing != nil)")
         if let files = handing { handing = nil; return done(files) }
+        if forPicture {
+            forPicture = false; if let test = settings["ALMIGHTY3D_PICK"], let one = NSItemProvider(contentsOf: URL(fileURLWithPath: test)) { return lend(one, to: done) }
+            var asked = PHPickerConfiguration(); asked.filter = .images; asked.preferredAssetRepresentationMode = .compatible
+            let photos = PHPickerViewController(configuration: asked); photos.delegate = self; choosing = done; photos.presentationController?.delegate = self; return present(photos, animated: true)
+        }
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true); picker.allowsMultipleSelection = asked.allowsMultipleSelection; picker.delegate = self; choosing = done; present(picker, animated: true)
     }
     func documentPicker(_ picker: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { choosing?(urls); choosing = nil }
     func documentPickerWasCancelled(_ picker: UIDocumentPickerViewController) { choosing?(nil); choosing = nil }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking picked: [PHPickerResult]) {
+        picker.dismiss(animated: true); let done = choosing; choosing = nil
+        guard let one = picked.first?.itemProvider, one.hasItemConformingToTypeIdentifier(UTType.image.identifier) else { done?(nil); return }
+        lend(one, to: done)
+    }
+    private func lend(_ one: NSItemProvider, to done: (([URL]?) -> Void)?) {
+        one.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { lent, _ in
+            // Photos takes its file back when this ends: the page gets a copy of our own.
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("picked/\(UUID().uuidString)"); try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let copy = lent.map { folder.appendingPathComponent($0.lastPathComponent) }
+            let made = lent.flatMap { from in copy.map { (try? FileManager.default.copyItem(at: from, to: $0)) != nil } } ?? false
+            DispatchQueue.main.async { done?(made ? copy.map { [$0] } : nil); if !made { self.tell("This picture could not be opened.", "Choose another one, or save it to Photos again.") } }
+        }
+    }
+    /// Swiped away: the page's question still needs its answer, or it can never ask again.
+    func presentationControllerDidDismiss(_ presented: UIPresentationController) { choosing?(nil); choosing = nil }
 
     // MARK: the page
 
@@ -219,7 +246,7 @@ enum Test {
             view.evaluateJavaScript("JSON.stringify({ state: document.querySelector('[data-app-state]')?.getAttribute('data-app-state') ?? null, result: window.result ?? null, title: document.title, problems: window.problems ?? null, worker: 'serviceWorker' in navigator, wide: document.documentElement.scrollWidth, words: document.body.innerText.slice(0, 6000), error: document.querySelector('#glb-file-error')?.innerText ?? null })") { answer, problem in
                 let text = answer as? String ?? "{\"problem\": \"\(problem?.localizedDescription ?? "none")\"}", over = Date().timeIntervalSince(began)
                 try? text.write(toFile: folder + "/page.json", atomically: true, encoding: .utf8)
-                let ready = text.contains("\"state\":\"ready\"") || text.contains("\"state\":\"error\"") || !text.contains("\"result\":null")
+                let ready = settings["ALMIGHTY3D_PICK"] != nil && text.contains("\"state\":\"empty\"") || text.contains("\"state\":\"ready\"") || text.contains("\"state\":\"error\"") || !text.contains("\"result\":null")
                 if ready, !pressed { pressed = true; try? "\(over)".write(toFile: folder + "/ready.txt", atomically: true, encoding: .utf8)
                     let press = settings["ALMIGHTY3D_PRESS"].map { "[...document.querySelectorAll('button')].find((b) => b.innerText.includes(\(String(reflecting: $0))))?.click()" }
                     if let act = settings["ALMIGHTY3D_DO"] ?? press { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { view.evaluateJavaScript(act + "; undefined") } } }

@@ -1,11 +1,12 @@
 import StoreKit
 
-/// Unlimited for good, bought through Apple. The page is told the price, how a purchase stands, and Apple's signed record of it,
-/// which almighty.you proves and turns into the pass (api/unlimited/app-store).
+/// What Apple sells here: Unlimited for good, and a character made from a picture, bought once for each one. The page is told the price, how a purchase stands, and Apple's signed record of it,
+/// which almighty.you proves and turns into the pass (api/unlimited/app-store) or the character (api/ai-avatar/app-store).
+/// A character's purchase stays open with Apple until the page says it is made, so one that was cut short comes back at the next start.
 @MainActor final class Shop {
-    private let id = "you.almighty.viewer.unlimited"
+    private let id = "you.almighty.viewer.unlimited", character = "you.almighty.viewer.character"
     private let say: ([String: Any]) -> Void
-    private var product: Product?
+    private var found: [String: Product] = [:]
     init(_ say: @escaping ([String: Any]) -> Void) { self.say = { Test.shop($0); say($0) } }
 
     /// Purchases that end outside the app: approved by a parent, or made on another device.
@@ -13,22 +14,33 @@ import StoreKit
 
     /// What the page shows at its start: the price here, and the purchase this Apple Account already has.
     func tell() {
+        say(["language": Locale.preferredLanguages.first ?? "en"])
         Task {
-            if let price = await find()?.displayPrice { say(["price": price]) }
+            if let price = await find(id)?.displayPrice { say(["price": price]) }
             _ = await earlier()
         }
-    }
-    func buy() {
         Task {
-            guard let product = await find() else { return say(["state": "failed"]) }
+            if let price = await find(character)?.displayPrice { say(["product": "character", "price": price]) }
+            for await open in Transaction.unfinished { if case .verified(let mine) = open, mine.productID == character { await take(open) } }
+        }
+    }
+    func buy(_ what: String?) {
+        let mine = what == "character" ? character : id, about: [String: Any] = what == "character" ? ["product": "character"] : [:]
+        func stands(_ state: String) { say(about.merging(["state": state]) { $1 }) }
+        Task {
+            guard let product = await find(mine) else { return stands("failed") }
             do {
                 switch try await product.purchase() {
                 case .success(let bought): await take(bought)
-                case .pending: say(["state": "waiting"])
-                default: say(["state": "idle"])
+                case .pending: stands("waiting")
+                default: stands("idle")
                 }
-            } catch { say(["state": "failed"]) }
+            } catch { stands("failed") }
         }
+    }
+    /// The page made the character this purchase pays for.
+    func made(_ purchase: String) {
+        Task { for await open in Transaction.unfinished { if case .verified(let mine) = open, mine.productID == character, String(mine.originalID) == purchase { await mine.finish() } } }
     }
     func restore() {
         Task {
@@ -37,13 +49,17 @@ import StoreKit
         }
     }
 
-    private func find() async -> Product? { if product == nil { product = try? await Product.products(for: [id]).first }; return product }
+    private func find(_ id: String) async -> Product? { if found[id] == nil { found[id] = try? await Product.products(for: [id]).first }; return found[id] }
     private func earlier() async -> Bool {
         guard let last = await Transaction.latest(for: id), case .verified(let mine) = last, mine.revocationDate == nil else { return false }
         say(["transaction": last.jwsRepresentation]); return true
     }
     private func take(_ bought: VerificationResult<Transaction>) async {
         guard case .verified(let mine) = bought else { return say(["state": "failed"]) }
+        if mine.productID == character {
+            if mine.revocationDate == nil { return say(["product": "character", "transaction": bought.jwsRepresentation]) }
+            return await mine.finish()
+        }
         if mine.revocationDate == nil { say(["transaction": bought.jwsRepresentation]) }
         await mine.finish()
     }

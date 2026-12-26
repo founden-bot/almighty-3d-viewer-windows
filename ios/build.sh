@@ -2,7 +2,7 @@
 # build.sh <build number> [iphonesimulator]: ios/out/Almighty3D.app, and for a device also ios/out/Almighty-3D.ipa with no certificate's
 # signature (the platform signs it for the App Store). No Xcode project: everything Xcode would write is written here.
 set -e
-cd "$(dirname "$0")"; SDK=${2:-iphoneos}; OUT=out/$SDK; V=$(tr -d '[:space:]' < ../VERSION); APP="$OUT/Almighty3D.app"; MIN=18.4
+cd "$(dirname "$0")"; SDK=${2:-iphoneos}; OUT=out/$SDK; V=$(tr -d "[:space:]" < VERSION); APP="$OUT/Almighty3D.app"; MIN=18.4
 [ $SDK = iphoneos ] && TARGET=arm64-apple-ios$MIN || TARGET=arm64-apple-ios$MIN-simulator
 rm -rf "$APP" $OUT/plists $OUT/Payload; mkdir -p $OUT/obj $OUT/plists "$APP"
 ask() { xcodebuild -version -sdk $SDK "$1" 2>/dev/null; }; X=($(xcodebuild -version | awk '/^Xcode/{print $2} /^Build/{print $3}'))
