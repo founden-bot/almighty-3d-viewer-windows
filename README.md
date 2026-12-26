@@ -35,3 +35,5 @@ opened and are not uploaded.
 - [Character Turnaround Sheet (Front, Side, Back) + Rigged 3D](https://almighty.you/character-turnaround-sheet) ([日本語](https://almighty.you/ja/character-turnaround-sheet) | [한국어](https://almighty.you/ko/character-turnaround-sheet) | [繁體中文](https://almighty.you/zh-tw/character-turnaround-sheet))
 - [3D Chibi Maker](https://almighty.you/chibi-maker) (rigged GLB, FBX & VRM with eye blinks and lip-sync)
 - [Plush Sewing Pattern Maker](https://almighty.you/plush-pattern-maker) (open-source ARAP unfolder: [founden-bot/mesh-to-plush-pattern](https://github.com/founden-bot/mesh-to-plush-pattern))
+- [Free 3D Model to Papercraft Unfolder](https://almighty.you/3d-model-to-papercraft) (0% distortion PDF + Cricut SVG) & [Photo to Papercraft Maker ($5)](https://almighty.you/papercraft-maker)
+- [12-Expression Chat Sticker Pack Maker ($5)](https://almighty.you/sticker-pack-maker) (LINE 370x320, WhatsApp/Telegram 512px, Discord & A4 print)
