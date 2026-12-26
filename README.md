@@ -21,3 +21,11 @@ opened and are not uploaded.
 - `.github/workflows/build.yml`: builds, installs the package on real Windows, and opens real files with it
 
 © O-mega Enterprise, Inc.
+
+
+## Q1 2027 Guides, Asset Packs & Studio Pro Plans
+
+- **Image to VRM & VRChat Avatar Makers Compared (PC + Quest):** https://almighty.you/guides/image-to-vrm-and-vrchat-avatar-comparison?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
+- **Custom Garry's Mod Playermodel Guide (Image, VRM, or MDL):** https://almighty.you/guides/make-custom-gmod-playermodel-from-image-or-mdl?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
+- **Commercial 3D Asset Packs & CC0 Samples:** https://almighty.you/3d-asset-packs?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
+- **Pricing & Studio Pro Plans ($15 10-model pack / $29-$249/mo rollover):** https://almighty.you/pricing?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
