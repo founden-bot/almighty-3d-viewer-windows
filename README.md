@@ -29,3 +29,9 @@ opened and are not uploaded.
 - **Custom Garry's Mod Playermodel Guide (Image, VRM, or MDL):** https://almighty.you/guides/make-custom-gmod-playermodel-from-image-or-mdl?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
 - **Commercial 3D Asset Packs & CC0 Samples:** https://almighty.you/3d-asset-packs?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
 - **Pricing & Studio Pro Plans ($15 10-model pack / $29-$249/mo rollover):** https://almighty.you/pricing?utm_source=github&utm_medium=repo&utm_campaign=almighty_oss
+
+## Character Turnaround Sheets, 3D Chibis & Craft Pattern Makers (Preview First, $5)
+
+- [Character Turnaround Sheet (Front, Side, Back) + Rigged 3D](https://almighty.you/character-turnaround-sheet) ([日本語](https://almighty.you/ja/character-turnaround-sheet) | [한국어](https://almighty.you/ko/character-turnaround-sheet) | [繁體中文](https://almighty.you/zh-tw/character-turnaround-sheet))
+- [3D Chibi Maker](https://almighty.you/chibi-maker) (rigged GLB, FBX & VRM with eye blinks and lip-sync)
+- [Plush Sewing Pattern Maker](https://almighty.you/plush-pattern-maker) (open-source ARAP unfolder: [founden-bot/mesh-to-plush-pattern](https://github.com/founden-bot/mesh-to-plush-pattern))
