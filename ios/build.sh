@@ -15,7 +15,7 @@ o="$OUT/obj/$(basename "$1").o"; [ "$o" -nt "$1" ] && exit 0
 case "$1" in *other/*) W="-w";; *) W="-Wall -Wextra -Werror";; esac
 exec xcrun -sdk $SDK clang++ -target $TARGET -std=c++20 -O2 -fvisibility=hidden $W -isystem ../thumbnails/other -c "$1" -o "$o"
 S
-{ find ../thumbnails/other \( -name '*.cc' -o -name '*.cpp' \); ls ../thumbnails/draw.cpp ../thumbnails/read-*.cpp; } | xargs -P 6 -n 1 sh $OUT/one.sh
+{ find ../thumbnails/other \( -name '*.cc' -o -name '*.cpp' \); ls ../thumbnails/draw.cpp ../thumbnails/read-*.cpp; } | xargs -P ${JOBS:-6} -n 1 sh $OUT/one.sh
 appex() { # name, source, frameworks
   B="$APP/PlugIns/$1.appex"; mkdir -p "$B"; cp $OUT/plists/$1.plist "$B/Info.plist"; plutil -convert binary1 "$B/Info.plist"; N=$1; SRC=$2; shift 2
   xcrun -sdk $SDK clang++ -target $TARGET -std=c++20 -O2 -fobjc-arc -fapplication-extension -Wall -Wno-deprecated-declarations -isystem ../thumbnails/other ../mac/finder/$SRC ../mac/finder/decode.mm $OUT/obj/*.o -o "$B/$N" -Wl,-e,_NSExtensionMain -Wl,-dead_strip -framework Foundation -framework CoreGraphics -framework ImageIO "$@"
@@ -29,7 +29,7 @@ python3 - "$OUT" "$APP" <<'P'
 import plistlib, sys
 app = plistlib.load(open(sys.argv[1] + '/plists/app.plist', 'rb')); app.update(plistlib.load(open(sys.argv[1] + '/plists/icon.plist', 'rb'))); plistlib.dump(app, open(sys.argv[2] + '/Info.plist', 'wb'), fmt=plistlib.FMT_BINARY)
 P
-cp PrivacyInfo.xcprivacy ../store/licenses.txt "$APP/"; printf 'APPL????' > "$APP/PkgInfo"
+cp PrivacyInfo.xcprivacy ../store/licenses.txt "$APP/"; cp -R Words/*.lproj "$APP/"; printf 'APPL????' > "$APP/PkgInfo"
 for e in Pictures Preview; do codesign --force --sign - "$APP/PlugIns/$e.appex"; done; codesign --force --sign - "$APP"
 if [ $SDK = iphoneos ]; then mkdir -p $OUT/Payload; cp -R "$APP" $OUT/Payload/; rm -f $OUT/Almighty-3D.ipa; (cd $OUT && zip -qry Almighty-3D.ipa Payload); ls -la $OUT/Almighty-3D.ipa; fi
 du -sh "$APP"; ls "$APP"

@@ -66,7 +66,7 @@ final class Viewer: UIViewController, UIAdaptivePresentationControllerDelegate, 
         view_ = WKWebView(frame: .zero, configuration: setup); view_.navigationDelegate = self; view_.uiDelegate = self; view_.allowsLinkPreview = false; view_.scrollView.contentInsetAdjustmentBehavior = .never; view_.scrollView.alwaysBounceVertical = false
         if testing != nil { view_.isInspectable = true }
         words.numberOfLines = 0; words.textAlignment = .center; words.font = .preferredFont(forTextStyle: .body); words.textColor = .darkGray; words.adjustsFontForContentSizeCategory = true
-        again.configuration?.title = "Try again"; again.configuration?.baseBackgroundColor = .black; again.addAction(UIAction { [weak self] _ in self?.start() }, for: .touchUpInside)
+        again.configuration?.title = String(localized: "Try again"); again.configuration?.baseBackgroundColor = .black; again.addAction(UIAction { [weak self] _ in self?.start() }, for: .touchUpInside)
         cover.axis = .vertical; cover.spacing = 16; cover.alignment = .center
         for part in [view_, cover] as [UIView] { part.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(part) }
         let safe = view.safeAreaLayoutGuide
@@ -86,7 +86,7 @@ final class Viewer: UIViewController, UIAdaptivePresentationControllerDelegate, 
     }
     private func up() { pageUp = true; cover.isHidden = true; view_.isHidden = false }
     private func missing() {
-        pageUp = false; words.text = "The first start needs the internet, because the viewer comes from almighty.you. Check your connection and try again."; wheel.stopAnimating(); again.isHidden = false; cover.isHidden = false; view_.isHidden = true
+        pageUp = false; words.text = String(localized: "The first start needs the internet, because the viewer comes from almighty.you. Check your connection and try again."); wheel.stopAnimating(); again.isHidden = false; cover.isHidden = false; view_.isHidden = true
     }
 
     // MARK: files
@@ -209,7 +209,8 @@ final class Viewer: UIViewController, UIAdaptivePresentationControllerDelegate, 
         let count = UserDefaults.standard.integer(forKey: "kept") + 1; UserDefaults.standard.set(count, forKey: "kept")
         if count == 3, let scene = view.window?.windowScene { AppStore.requestReview(in: scene) }
     }
-    private func tell(_ title: String, _ more: String) { let alert = UIAlertController(title: title, message: more, preferredStyle: .alert); alert.addAction(UIAlertAction(title: "OK", style: .default)); (presentedViewController ?? self).present(alert, animated: true) }
+    /// Both in the device's language where ios/Words has it.
+    private func tell(_ title: String, _ more: String) { let title = NSLocalizedString(title, comment: ""), more = NSLocalizedString(more, comment: ""); let alert = UIAlertController(title: title, message: more, preferredStyle: .alert); alert.addAction(UIAlertAction(title: "OK", style: .default)); (presentedViewController ?? self).present(alert, animated: true) }
 }
 
 /// WebKit holds a message handler for good: this one lets the viewer go.

@@ -1,0 +1,10 @@
+/* What App.swift says by itself; everything else is the page's own (almighty.you/open). */
+"Try again" = "再試一次";
+"The first start needs the internet, because the viewer comes from almighty.you. Check your connection and try again." = "第一次啟動需要網路，因為檢視器要從 almighty.you 載入。請檢查連線後再試一次。";
+"This file could not be opened." = "無法開啟這個檔案。";
+"Save it to Files first, then open it from there." = "請先存到「檔案」App，再從那裡開啟。";
+"This picture could not be opened." = "無法開啟這張圖片。";
+"Choose another one, or save it to Photos again." = "請選擇另一張，或重新存到「照片」App。";
+"This model needs more memory than the device has free." = "裝置的可用記憶體不足，無法開啟這個模型。";
+"Close other apps, or open a smaller file." = "請關閉其他 App，或開啟較小的檔案。";
+"The file could not be made." = "無法製作這個檔案。";

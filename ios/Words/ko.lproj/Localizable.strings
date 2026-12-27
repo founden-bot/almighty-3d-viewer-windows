@@ -1,0 +1,10 @@
+/* What App.swift says by itself; everything else is the page's own (almighty.you/open). */
+"Try again" = "다시 시도";
+"The first start needs the internet, because the viewer comes from almighty.you. Check your connection and try again." = "처음 실행할 때는 인터넷이 필요합니다. 뷰어를 almighty.you에서 불러오기 때문입니다. 연결을 확인하고 다시 시도해 주세요.";
+"This file could not be opened." = "이 파일을 열 수 없습니다.";
+"Save it to Files first, then open it from there." = "먼저 '파일' 앱에 저장한 다음 거기에서 열어 주세요.";
+"This picture could not be opened." = "이 사진을 열 수 없습니다.";
+"Choose another one, or save it to Photos again." = "다른 사진을 고르거나 '사진' 앱에 다시 저장해 주세요.";
+"This model needs more memory than the device has free." = "기기의 남은 메모리가 부족해 이 모델을 열 수 없습니다.";
+"Close other apps, or open a smaller file." = "다른 앱을 닫거나 더 작은 파일을 열어 주세요.";
+"The file could not be made." = "파일을 만들 수 없습니다.";
